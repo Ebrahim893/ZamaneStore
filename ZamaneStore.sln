@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36705.20
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZamaneStore", "ZamaneStore\ZamaneStore.csproj", "{B48F7376-45DD-481E-A371-973F73ACB363}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B48F7376-45DD-481E-A371-973F73ACB363}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B48F7376-45DD-481E-A371-973F73ACB363}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B48F7376-45DD-481E-A371-973F73ACB363}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B48F7376-45DD-481E-A371-973F73ACB363}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {6777BC69-FEE6-482F-80AB-3A244BD44A75}
+	EndGlobalSection
+EndGlobal

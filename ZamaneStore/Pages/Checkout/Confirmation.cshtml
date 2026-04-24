@@ -1,0 +1,209 @@
+﻿@page "{orderId:int}"
+@model ZamaneStore.Pages.Checkout.ConfirmationModel
+@{
+    ViewData["Title"] = $"Order #{Model.Order.Id} Confirmed!";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+
+            <!-- Success Header -->
+            <div class="text-center mb-5">
+                <div class="success-check mb-4">
+                    <div class="check-circle">
+                        <i class="bi bi-check-lg"></i>
+                    </div>
+                </div>
+                <h1 class="fw-black mb-2" style="color:var(--zs-primary)">Order Confirmed! 🎉</h1>
+                <p class="text-muted fs-5">Thank you, @Model.Order.Customer.FullName!</p>
+                <div class="badge rounded-pill px-4 py-2 fs-6 mb-2"
+                     style="background:var(--zs-accent);color:#fff">
+                    Order #@Model.Order.Id
+                </div>
+            </div>
+
+            <!-- What happens next -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">
+                        <i class="bi bi-info-circle me-2" style="color:var(--zs-accent)"></i>What Happens Next?
+                    </h5>
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <div class="timeline-icon bg-success">
+                                <i class="bi bi-check2"></i>
+                            </div>
+                            <div>
+                                <strong>Order Received</strong>
+                                <p class="text-muted small mb-0">Your order is in our system</p>
+                            </div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="timeline-icon bg-primary">
+                                <i class="bi bi-telephone"></i>
+                            </div>
+                            <div>
+                                <strong>We'll Contact You</strong>
+                                <p class="text-muted small mb-0">Our team will call or WhatsApp you on @Model.Order.Customer.WhatsApp to confirm</p>
+                            </div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="timeline-icon bg-warning">
+                                <i class="bi bi-truck"></i>
+                            </div>
+                            <div>
+                                <strong>Shipped to You</strong>
+                                <p class="text-muted small mb-0">Your order ships to @Model.Order.Customer.Governorate</p>
+                            </div>
+                        </div>
+                        <div class="timeline-item last">
+                            <div class="timeline-icon" style="background:var(--zs-accent)">
+                                <i class="bi bi-cash-coin"></i>
+                            </div>
+                            <div>
+                                <strong>Pay on Delivery</strong>
+                                <p class="text-muted small mb-0">Pay EGP @Model.Order.TotalAmount.ToString("N0") when it arrives at your door</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Order Details -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-transparent fw-semibold py-3">
+                    <i class="bi bi-receipt me-2"></i>Order Summary
+                </div>
+                <div class="card-body p-0">
+                    @foreach (var item in Model.Order.Items)
+                    {
+                        <div class="d-flex align-items-center gap-3 p-3 border-bottom">
+                            <img src="@(item.Product?.ImagePath ?? "/img/placeholder.webp")"
+                                 class="rounded-2"
+                                 style="width:56px;height:56px;object-fit:cover"
+                                 alt="@item.Product?.Name"
+                                 onerror="this.src='/img/placeholder.webp'" />
+                            <div class="flex-grow-1">
+                                <div class="fw-semibold">@item.Product?.Name</div>
+                                <small class="text-muted">Qty: @item.Quantity × EGP @item.UnitPrice.ToString("N0")</small>
+                            </div>
+                            <div class="fw-bold">EGP @item.LineTotal.ToString("N0")</div>
+                        </div>
+                    }
+
+                    <div class="p-3">
+                        <div class="d-flex justify-content-between text-muted mb-1">
+                            <span>Subtotal</span>
+                            <span>EGP @Model.Order.SubTotal.ToString("N0")</span>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted mb-2">
+                            <span>Shipping to @Model.Order.Customer.Governorate</span>
+                            <span>@(Model.Order.ShippingCost == 0 ? "Free 🎉" : $"EGP {Model.Order.ShippingCost:N0}")</span>
+                        </div>
+                        <hr class="my-2" />
+                        <div class="d-flex justify-content-between fw-bold fs-5">
+                            <span>Total (COD)</span>
+                            <span style="color:var(--zs-accent)">EGP @Model.Order.TotalAmount.ToString("N0")</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Delivery Address -->
+            <div class="card border-0 shadow-sm mb-5">
+                <div class="card-body p-4">
+                    <h6 class="fw-semibold mb-3">
+                        <i class="bi bi-geo-alt me-2" style="color:var(--zs-accent)"></i>Delivery Address
+                    </h6>
+                    <p class="mb-1"><strong>@Model.Order.Customer.FullName</strong></p>
+                    <p class="mb-1 text-muted">@Model.Order.Customer.Address</p>
+                    <p class="mb-1 text-muted">@Model.Order.Customer.Governorate @Model.Order.Customer.PostalCode</p>
+                    <p class="mb-0">
+                        <i class="bi bi-whatsapp text-success me-1"></i>
+                        <a href="tel:@Model.Order.Customer.WhatsApp">@Model.Order.Customer.WhatsApp</a>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="d-flex flex-column flex-sm-row gap-3">
+                <a asp-page="/Products/Index" class="btn btn-primary-zs flex-grow-1 py-3">
+                    <i class="bi bi-bag me-2"></i>Continue Shopping
+                </a>
+                <a href="https://wa.me/201000000000?text=Hi! I just placed order %23@Model.Order.Id and have a question."
+                   target="_blank"
+                   class="btn btn-outline-secondary flex-grow-1 py-3">
+                    <i class="bi bi-whatsapp text-success me-2"></i>Track via WhatsApp
+                </a>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<style>
+    .check-circle {
+        width: 90px;
+        height: 90px;
+        background: linear-gradient(135deg, #10b981, #059669);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto;
+        font-size: 2.5rem;
+        color: #fff;
+        box-shadow: 0 8px 32px rgba(16,185,129,.35);
+        animation: pop-in .5s cubic-bezier(.22,1,.36,1);
+    }
+
+    @@keyframes pop-in {
+        from {
+            transform: scale(0);
+            opacity: 0;
+        }
+
+        to {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    .timeline {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    .timeline-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+        position: relative;
+    }
+
+        .timeline-item:not(.last)::before {
+            content: '';
+            position: absolute;
+            left: 18px;
+            top: 40px;
+            width: 2px;
+            height: calc(100% + 1.25rem);
+            background: #e9ecef;
+        }
+
+    .timeline-icon {
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-size: .95rem;
+        position: relative;
+        z-index: 1;
+    }
+</style>

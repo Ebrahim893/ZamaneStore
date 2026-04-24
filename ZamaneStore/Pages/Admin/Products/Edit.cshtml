@@ -1,0 +1,171 @@
+﻿@page "{id:int?}"
+@model ZamaneStore.Pages.Admin.Products.EditModel
+@{
+    ViewData["Title"] = Model.IsNew ? "Add Product" : "Edit Product";
+    Layout = "_AdminLayout";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+
+        <div class="d-flex align-items-center gap-3 mb-4">
+            <a asp-page="/Admin/Products/Index" class="btn btn-sm btn-light">
+                <i class="bi bi-arrow-left me-1"></i>Back
+            </a>
+            <h2 class="mb-0 fw-bold" style="font-size:1.2rem">
+                @(Model.IsNew ? "Add New Product" : "Edit Product")
+            </h2>
+        </div>
+
+        <form method="post" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Input.Id" />
+
+            <div class="row g-4">
+
+                <!-- Left: Main info -->
+                <div class="col-lg-8">
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-body p-4">
+                            <h6 class="fw-semibold mb-3 pb-2 border-bottom">Product Information</h6>
+
+                            <div class="mb-3">
+                                <label asp-for="Input.Name" class="form-label fw-medium">
+                                    Product Name <span class="text-danger">*</span>
+                                </label>
+                                <input asp-for="Input.Name" class="form-control"
+                                       placeholder="e.g. Wireless Earbuds Pro" />
+                                <span asp-validation-for="Input.Name" class="text-danger small"></span>
+                            </div>
+
+                            <div class="mb-0">
+                                <label asp-for="Input.Description" class="form-label fw-medium">Description</label>
+                                <textarea asp-for="Input.Description" class="form-control" rows="5"
+                                          placeholder="Describe the product — features, materials, size, etc."></textarea>
+                                <span asp-validation-for="Input.Description" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pricing & Stock -->
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-body p-4">
+                            <h6 class="fw-semibold mb-3 pb-2 border-bottom">Pricing & Inventory</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label asp-for="Input.Price" class="form-label fw-medium">
+                                        Price (EGP) <span class="text-danger">*</span>
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">EGP</span>
+                                        <input asp-for="Input.Price" class="form-control"
+                                               type="number" step="0.01" min="0" placeholder="0.00" />
+                                    </div>
+                                    <span asp-validation-for="Input.Price" class="text-danger small"></span>
+                                </div>
+                                <div class="col-md-6">
+                                    <label asp-for="Input.StockQuantity" class="form-label fw-medium">
+                                        Stock Quantity <span class="text-danger">*</span>
+                                    </label>
+                                    <input asp-for="Input.StockQuantity" class="form-control"
+                                           type="number" min="0" placeholder="0" />
+                                    <span asp-validation-for="Input.StockQuantity" class="text-danger small"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Image & Status -->
+                <div class="col-lg-4">
+
+                    <!-- Image Upload -->
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-body p-4">
+                            <h6 class="fw-semibold mb-3 pb-2 border-bottom">Product Image</h6>
+
+                            <!-- Preview -->
+                            <div class="img-preview-wrap mb-3 rounded-3 overflow-hidden"
+                                 style="background:#f4f6fb;aspect-ratio:1;position:relative">
+                                <img id="imgPreview"
+                                     src="@(Model.ExistingImagePath ?? "")"
+                                     class="w-100 h-100"
+                                     style="object-fit:cover;@(string.IsNullOrEmpty(Model.ExistingImagePath) ? "display:none" : "")"
+                                     alt="Preview" />
+                                <div id="imgPlaceholder"
+                                     class="d-flex flex-column align-items-center justify-content-center h-100"
+                                     style="@(!string.IsNullOrEmpty(Model.ExistingImagePath) ? "display:none!important" : "")">
+                                    <i class="bi bi-image text-muted" style="font-size:2.5rem"></i>
+                                    <span class="text-muted small mt-1">No image</span>
+                                </div>
+                            </div>
+
+                            <label asp-for="Input.Image" class="form-label fw-medium small">
+                                Upload Image (JPG, PNG, WebP)
+                            </label>
+                            <input asp-for="Input.Image" type="file"
+                                   class="form-control form-control-sm"
+                                   accept="image/jpeg,image/png,image/webp"
+                                   id="imageInput" />
+                            <div class="text-muted small mt-1">Max 5MB. Saved as WebP at 800×800px.</div>
+                        </div>
+                    </div>
+
+                    <!-- Status -->
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-body p-4">
+                            <h6 class="fw-semibold mb-3 pb-2 border-bottom">Visibility</h6>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox"
+                                       asp-for="Input.IsActive" id="isActiveToggle"
+                                       style="width:2.5em;height:1.4em" />
+                                <label class="form-check-label fw-medium ms-2" for="isActiveToggle">
+                                    Active (visible in store)
+                                </label>
+                            </div>
+                            <p class="text-muted small mt-2 mb-0">
+                                Hidden products won't appear in the storefront.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Save -->
+                    <button type="submit" class="btn w-100 py-3 fw-semibold"
+                            style="background:var(--admin-accent);color:#fff;border-radius:10px">
+                        <i class="bi bi-@(Model.IsNew ? "plus-lg" : "floppy") me-2"></i>
+                        @(Model.IsNew ? "Create Product" : "Save Changes")
+                    </button>
+
+                    @if (!Model.IsNew)
+                    {
+                        <a asp-page="/Admin/Products/Index"
+                           class="btn btn-outline-secondary w-100 mt-2">
+                            Cancel
+                        </a>
+                    }
+                </div>
+
+            </div>
+        </form>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Live image preview
+        document.getElementById('imageInput').addEventListener('change', function () {
+            const file = this.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = document.getElementById('imgPreview');
+                const placeholder = document.getElementById('imgPlaceholder');
+                img.src = e.target.result;
+                img.style.display = '';
+                if (placeholder) placeholder.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        });
+    </script>
+}

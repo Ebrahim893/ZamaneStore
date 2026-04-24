@@ -1,0 +1,184 @@
+﻿@page "{id:int}"
+@model ZamaneStore.Pages.Products.DetailModel
+@{
+    ViewData["Title"] = Model.Product.Name;
+    ViewData["Description"] = Model.Product.Description ?? $"Buy {Model.Product.Name} at ZamaneStore with Cash on Delivery.";
+}
+
+<div class="container py-5">
+
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb" style="font-size:.875rem">
+            <li class="breadcrumb-item"><a asp-page="/Index" class="text-decoration-none" style="color:var(--zs-accent)">Home</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Products/Index" class="text-decoration-none" style="color:var(--zs-accent)">Products</a></li>
+            <li class="breadcrumb-item active">@Model.Product.Name</li>
+        </ol>
+    </nav>
+
+    <!-- Product Detail -->
+    <div class="row g-5 mb-5">
+
+        <!-- Image -->
+        <div class="col-lg-5">
+            <div class="product-detail-img-wrap rounded-3 overflow-hidden shadow"
+                 style="background:#f1f3f5;aspect-ratio:1">
+                <img src="@(Model.Product.ImagePath ?? "/img/placeholder.webp")"
+                     class="w-100 h-100"
+                     style="object-fit:cover"
+                     alt="@Model.Product.Name"
+                     onerror="this.src='/img/placeholder.webp'" />
+            </div>
+        </div>
+
+        <!-- Info -->
+        <div class="col-lg-7">
+            <h1 class="fw-bold mb-2" style="font-size:1.8rem;color:var(--zs-primary)">
+                @Model.Product.Name
+            </h1>
+
+            <!-- Stock status -->
+            <div class="mb-3">
+                @if (Model.Product.StockQuantity > 10)
+                {
+                    <span class="badge bg-success-subtle text-success px-3 py-2">
+                        <i class="bi bi-check-circle me-1"></i>In Stock
+                    </span>
+                }
+                else if (Model.Product.StockQuantity > 0)
+                {
+                    <span class="badge bg-warning-subtle text-warning px-3 py-2">
+                        <i class="bi bi-exclamation-circle me-1"></i>Only @Model.Product.StockQuantity left!
+                    </span>
+                }
+                else
+                {
+                    <span class="badge bg-danger-subtle text-danger px-3 py-2">
+                        <i class="bi bi-x-circle me-1"></i>Out of Stock
+                    </span>
+                }
+            </div>
+
+            <!-- Price -->
+            <div class="mb-4 p-3 rounded-3" style="background:var(--zs-surface)">
+                <span class="display-5 fw-black" style="color:var(--zs-accent)">
+                    EGP @Model.Product.Price.ToString("N0")
+                </span>
+                <div class="mt-1 d-flex align-items-center gap-2 text-muted small">
+                    <i class="bi bi-truck"></i>
+                    <span>+ Shipping (calculated at checkout)</span>
+                </div>
+            </div>
+
+            <!-- Description -->
+            @if (!string.IsNullOrEmpty(Model.Product.Description))
+            {
+                <div class="mb-4">
+                    <h6 class="fw-semibold mb-2">Product Description</h6>
+                    <p class="text-muted lh-lg">@Model.Product.Description</p>
+                </div>
+            }
+
+            <!-- Add to Cart -->
+            @if (Model.Product.StockQuantity > 0)
+            {
+                <form method="post" asp-page-handler="AddToCart" asp-route-id="@Model.Product.Id">
+                    @Html.AntiForgeryToken()
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <label class="fw-semibold">Quantity:</label>
+                        <div class="d-flex align-items-center border rounded-3 overflow-hidden">
+                            <button type="button" class="btn btn-light px-3 py-2 border-0 qty-btn" data-action="dec">−</button>
+                            <input type="number" name="quantity" id="qtyInput"
+                                   value="1" min="1" max="@Model.Product.StockQuantity"
+                                   class="form-control border-0 text-center fw-bold"
+                                   style="width:60px;box-shadow:none" />
+                            <button type="button" class="btn btn-light px-3 py-2 border-0 qty-btn" data-action="inc">+</button>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-3 flex-wrap">
+                        <button type="submit" class="btn btn-primary-zs px-5 py-3 fs-6 flex-grow-1">
+                            <i class="bi bi-bag-plus me-2"></i>Add to Cart
+                        </button>
+                        <a asp-page="/Checkout/Index" class="btn btn-outline-secondary px-4 py-3 fs-6">
+                            Buy Now
+                        </a>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <div class="alert alert-secondary">
+                    <i class="bi bi-bell me-2"></i>
+                    This product is currently out of stock.
+                    <a href="https://wa.me/201000000000?text=I'm interested in @Uri.EscapeDataString(Model.Product.Name)"
+                       target="_blank" class="alert-link">
+                        Notify me via WhatsApp
+                    </a>
+                </div>
+            }
+
+            <!-- COD & Delivery info -->
+            <div class="mt-4 p-3 rounded-3 border">
+                <div class="row g-3 text-center">
+                    <div class="col-4">
+                        <i class="bi bi-cash-coin fs-4 text-success d-block mb-1"></i>
+                        <small class="text-muted">Cash on Delivery</small>
+                    </div>
+                    <div class="col-4">
+                        <i class="bi bi-truck fs-4 text-primary d-block mb-1"></i>
+                        <small class="text-muted">Nationwide</small>
+                    </div>
+                    <div class="col-4">
+                        <i class="bi bi-whatsapp fs-4 text-success d-block mb-1"></i>
+                        <small class="text-muted">24/7 Support</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Related Products -->
+    @if (Model.RelatedProducts.Any())
+    {
+        <hr class="my-5" />
+        <h3 class="section-title mb-4">You Might Also <span>Like</span></h3>
+        <div class="row g-4">
+            @foreach (var p in Model.RelatedProducts)
+            {
+                <div class="col-6 col-md-3">
+                    <div class="card product-card h-100">
+                        <a asp-page="/Products/Detail" asp-route-id="@p.Id">
+                            <img src="@(p.ImagePath ?? "/img/placeholder.webp")"
+                                 class="card-img-top" style="height:180px;object-fit:cover"
+                                 alt="@p.Name"
+                                 onerror="this.src='/img/placeholder.webp'" />
+                        </a>
+                        <div class="card-body p-3">
+                            <h6 class="fw-semibold text-truncate mb-1">@p.Name</h6>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="price" style="font-size:1rem">EGP @p.Price.ToString("N0")</span>
+                                <a asp-page="/Products/Detail" asp-route-id="@p.Id"
+                                   class="btn btn-cart btn-sm">View</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        const qtyInput = document.getElementById('qtyInput');
+        const max = parseInt(qtyInput.max);
+        document.querySelectorAll('.qty-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                let v = parseInt(qtyInput.value) || 1;
+                if (btn.dataset.action === 'inc') v = Math.min(v + 1, max);
+                else v = Math.max(v - 1, 1);
+                qtyInput.value = v;
+            });
+        });
+    </script>
+}
