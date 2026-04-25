@@ -5,248 +5,348 @@
     Layout = "_AdminLayout";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+@* ── Date Range Selector ──────────────────────────────────────────────── *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
     <h2 class="fw-bold mb-0" style="color:var(--zs-primary)">
-        <i class="bi bi-speedometer2 me-2 text-accent"></i>Dashboard
+        <i class="bi bi-speedometer2 me-2 text-accent"></i>Analytics Dashboard
     </h2>
-    <span class="text-muted small">
-        <i class="bi bi-calendar3 me-1"></i>Last 30 days
-    </span>
+    <div class="d-flex gap-2">
+        @foreach (var d in new[] { 7, 30, 90 })
+        {
+            <a asp-page="/Admin/Dashboard" asp-route-days="@d"
+               class="btn btn-sm @(Model.Days == d ? "btn-dark" : "btn-outline-secondary") rounded-pill px-3">
+                @d days
+            </a>
+        }
+    </div>
 </div>
 
-<!-- ══ KPI Cards ════════════════════════════════════════════════════════ -->
+@* ── Financial KPIs ───────────────────────────────────────────────────── *@
 <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100 rounded-3">
-            <div class="card-body text-center py-4">
-                <i class="bi bi-eye fs-2 text-primary d-block mb-2"></i>
-                <div class="display-6 fw-bold">@Model.TotalPageViews.ToString("N0")</div>
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body py-3 px-4">
+                <div class="text-muted small mb-1">Gross Sales</div>
+                <div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">
+                    EGP @Model.GrossSales.ToString("N0")
+                </div>
+                <div class="text-muted" style="font-size:.75rem">
+                    Shipping: EGP @Model.ShippingRevenue.ToString("N0")
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body py-3 px-4">
+                <div class="text-muted small mb-1">Net Sales</div>
+                <div class="fw-bold" style="font-size:1.5rem;color:#16a34a">
+                    EGP @Model.NetSales.ToString("N0")
+                </div>
+                <div class="text-muted" style="font-size:.75rem">
+                    After refunds & discounts
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body py-3 px-4">
+                <div class="text-muted small mb-1">Total Orders</div>
+                <div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">
+                    @Model.TotalOrders.ToString("N0")
+                </div>
+                <div class="text-muted" style="font-size:.75rem">
+                    <span class="badge"
+                          style="background:#fef3c7;color:#92400e;font-size:.7rem">
+                        @Model.PendingOrders pending
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body py-3 px-4">
+                <div class="text-muted small mb-1">Avg. Order Value</div>
+                <div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">
+                    EGP @Model.AverageOrderValue.ToString("N0")
+                </div>
+                <div class="text-muted" style="font-size:.75rem">per order</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ── Traffic KPIs ─────────────────────────────────────────────────────── *@
+<div class="row g-3 mb-4">
+    <div class="col-4">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body text-center py-3">
+                <i class="bi bi-people fs-3 text-primary d-block mb-1"></i>
+                <div class="fw-bold fs-5">@Model.TotalSessions.ToString("N0")</div>
+                <div class="text-muted small">Sessions</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body text-center py-3">
+                <i class="bi bi-person fs-3 text-info d-block mb-1"></i>
+                <div class="fw-bold fs-5">@Model.UniqueVisitors.ToString("N0")</div>
+                <div class="text-muted small">Unique Visitors</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body text-center py-3">
+                <i class="bi bi-eye fs-3 text-secondary d-block mb-1"></i>
+                <div class="fw-bold fs-5">@Model.TotalPageViews.ToString("N0")</div>
                 <div class="text-muted small">Page Views</div>
-                <div class="text-muted" style="font-size:.75rem">
-                    @Model.UniqueVisitors.ToString("N0") unique visitors
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100 rounded-3">
-            <div class="card-body text-center py-4">
-                <i class="bi bi-cart-check fs-2 text-success d-block mb-2"></i>
-                <div class="display-6 fw-bold">@Model.AddToCartEvents.ToString("N0")</div>
-                <div class="text-muted small">Add to Cart</div>
-                <div class="text-muted" style="font-size:.75rem">
-                    @Model.CartConversionRate% cart rate
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100 rounded-3">
-            <div class="card-body text-center py-4">
-                <i class="bi bi-bag-check fs-2 text-warning d-block mb-2"></i>
-                <div class="display-6 fw-bold">@Model.TotalOrders.ToString("N0")</div>
-                <div class="text-muted small">Total Orders</div>
-                <div class="text-muted" style="font-size:.75rem">
-                    @Model.PendingOrders pending
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100 rounded-3">
-            <div class="card-body text-center py-4">
-                <i class="bi bi-cash-stack fs-2 text-danger d-block mb-2"></i>
-                <div class="display-6 fw-bold" style="font-size:1.6rem">
-                    EGP @Model.TotalRevenue.ToString("N0")
-                </div>
-                <div class="text-muted small">Revenue (Delivered)</div>
-                <div class="text-muted" style="font-size:.75rem">
-                    @Model.TotalProducts active products
-                </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- ══ Funnel + Top Pages ════════════════════════════════════════════════ -->
+@* ── Conversion Funnel + Device Breakdown ─────────────────────────────── *@
 <div class="row g-3 mb-4">
 
-    <!-- Conversion Funnel -->
-    <div class="col-md-5">
-        <div class="card border-0 shadow-sm h-100 rounded-3">
+    @* Funnel *@
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
             <div class="card-body p-4">
                 <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
                     <i class="bi bi-funnel me-2 text-accent"></i>Conversion Funnel
+                    <span class="text-muted fw-normal" style="font-size:.8rem">
+                        — unique sessions at each step
+                    </span>
                 </h5>
 
-                <!-- Step 1 -->
-                <div class="mb-3">
-                    <div class="d-flex justify-content-between mb-1">
-                        <span class="fw-semibold small">
-                            <i class="bi bi-eye me-1 text-primary"></i>Page Views
-                        </span>
-                        <span class="fw-bold small">@Model.TotalPageViews.ToString("N0")</span>
-                    </div>
-                    <div class="progress rounded-pill" style="height:10px">
-                        <div class="progress-bar bg-primary" style="width:100%"></div>
-                    </div>
-                    <div class="text-muted" style="font-size:.74rem;margin-top:2px">100% baseline</div>
-                </div>
+                @{
+                    var funnelSteps = new[]
+                    {
+                                ("Sessions",           Model.FunnelSessions,          "primary",  "bi-people",       "100%",                              "—"),
+                                ("Added to Cart",      Model.FunnelAddToCart,         "success",  "bi-cart-plus",    $"{Model.RateAtcFromSessions}%",      $"{Model.RateAtcFromSessions}% from sessions"),
+                                ("Reached Checkout",   Model.FunnelCheckoutStarted,   "warning",  "bi-bag",          $"{Model.RateCheckoutFromAtc}%",      $"{Model.RateCheckoutFromAtc}% from cart"),
+                                ("Completed Purchase", Model.FunnelCheckoutCompleted, "danger",   "bi-check-circle", $"{Model.RateCompletedFromCheckout}%", $"{Model.RateCompletedFromCheckout}% from checkout"),
+                                };
+                    var maxVal = (double)(Model.FunnelSessions > 0 ? Model.FunnelSessions : 1);
+                }
 
-                <!-- Step 2 -->
-                <div class="mb-3">
-                    <div class="d-flex justify-content-between mb-1">
-                        <span class="fw-semibold small">
-                            <i class="bi bi-cart-plus me-1 text-success"></i>
-                            Add to Cart
-                            <span class="badge ms-1 px-2"
-                                  style="background:#d1fae5;color:#065f46;font-size:.7rem">
-                                @Model.CartConversionRate%
+                @foreach (var (label, count, color, icon, pct, tooltip) in funnelSteps)
+                {
+                    var barWidth = $"{Math.Min(count / maxVal * 100, 100):F0}%";
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold small">
+                                <i class="bi @icon me-1 text-@color"></i>@label
                             </span>
-                        </span>
-                        <span class="fw-bold small">@Model.AddToCartEvents.ToString("N0")</span>
-                    </div>
-                    <div class="progress rounded-pill" style="height:10px">
-                        <div class="progress-bar bg-success"
-                             style="width:@(Math.Min(Model.CartConversionRate, 100))%"></div>
-                    </div>
-                </div>
-
-                <!-- Step 3 -->
-                <div class="mb-0">
-                    <div class="d-flex justify-content-between mb-1">
-                        <span class="fw-semibold small">
-                            <i class="bi bi-bag-check me-1 text-warning"></i>
-                            Checkout
-                            <span class="badge ms-1 px-2"
-                                  style="background:#fef3c7;color:#92400e;font-size:.7rem">
-                                @Model.CheckoutConversionRate%
+                            <span>
+                                <strong>@count.ToString("N0")</strong>
+                                <span class="text-muted small ms-2">@tooltip</span>
                             </span>
-                        </span>
-                        <span class="fw-bold small">@Model.CheckoutEvents.ToString("N0")</span>
+                        </div>
+                        <div class="progress rounded-pill" style="height:12px">
+                            <div class="progress-bar bg-@color rounded-pill"
+                                 style="width:@barWidth" title="@pct"></div>
+                        </div>
                     </div>
-                    <div class="progress rounded-pill" style="height:10px">
-                        <div class="progress-bar bg-warning"
-                             style="width:@(Math.Min(Model.CheckoutConversionRate, 100))%"></div>
-                    </div>
-                </div>
+                }
             </div>
         </div>
     </div>
 
-    <!-- Top Pages -->
-    <div class="col-md-7">
-        <div class="card border-0 shadow-sm h-100 rounded-3">
-            <div class="card-body p-0">
-                <div class="px-4 pt-4 pb-2 fw-bold" style="color:var(--zs-primary)">
-                    <i class="bi bi-bar-chart me-2 text-accent"></i>Top Pages (30 days)
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0" style="font-size:.88rem">
-                        <thead class="table-light">
-                            <tr>
-                                <th class="ps-4" style="width:36px">#</th>
-                                <th>Path</th>
-                                <th class="text-end pe-4">Views</th>
-                                <th class="text-end pe-4">%</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @{
-                                int rank = 1;
-                            }
-                            @foreach (var (path, views) in Model.TopPages)
-                            {
-                                var pct = Model.TotalPageViews > 0
-                                ? (double)views / Model.TotalPageViews * 100
-                                : 0;
-                                <tr>
-                                    <td class="ps-4 text-muted">@rank++</td>
-                                    <td><code style="font-size:.82rem">@path</code></td>
-                                    <td class="text-end pe-4">@views.ToString("N0")</td>
-                                    <td class="text-end pe-4">@pct.ToString("F1")%</td>
-                                </tr>
-                            }
-                            @if (!Model.TopPages.Any())
-                            {
-                                <tr>
-                                    <td colspan="4" class="text-center text-muted py-4">
-                                        No data yet
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+    @* Device Breakdown *@
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
+                    <i class="bi bi-phone me-2 text-accent"></i>Devices
+                </h5>
+                @{
+                    var totalDev = Model.MobileVisitors + Model.DesktopVisitors + Model.TabletVisitors;
+                    if (totalDev == 0) totalDev = 1;
+                    var devices = new[]
+                    {
+                                ("Mobile",  Model.MobileVisitors,  "bi-phone",         "#e94560"),
+                                ("Desktop", Model.DesktopVisitors, "bi-pc-display",    "#3b82f6"),
+                                ("Tablet",  Model.TabletVisitors,  "bi-tablet",        "#f59e0b"),
+                                };
+                }
+                @foreach (var (name, count, icon, clr) in devices)
+                {
+                    var pct = (double)count / totalDev * 100;
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span><i class="bi @icon me-2" style="color:@clr"></i>@name</span>
+                            <span class="text-muted small">@count.ToString("N0") (@pct.ToString("F0")%)</span>
+                        </div>
+                        <div class="progress rounded-pill" style="height:8px">
+                            <div class="progress-bar rounded-pill"
+                                 style="width:@(pct.ToString("F0"))%;background:@clr"></div>
+                        </div>
+                    </div>
+                }
+
+                <hr class="my-4" />
+
+                <h6 class="fw-bold mb-3">Top Referrers</h6>
+                @if (!Model.TopReferrers.Any())
+                {
+                    <p class="text-muted small">No external referrers yet.</p>
+                }
+                @foreach (var (domain, sessions) in Model.TopReferrers.Take(5))
+                {
+                    <div class="d-flex justify-content-between mb-2 small">
+                        <span><i class="bi bi-link-45deg me-1 text-muted"></i>@domain</span>
+                        <span class="fw-semibold">@sessions sessions</span>
+                    </div>
+                }
             </div>
         </div>
     </div>
-
 </div>
 
-<!-- ══ Recent Orders ════════════════════════════════════════════════════ -->
-<div class="card border-0 shadow-sm rounded-3">
+@* ── Product Analytics ────────────────────────────────────────────────── *@
+<div class="card border-0 shadow-sm rounded-3 mb-4">
     <div class="d-flex justify-content-between align-items-center px-4 pt-4 pb-2">
         <h5 class="fw-bold mb-0" style="color:var(--zs-primary)">
-            <i class="bi bi-clock-history me-2 text-accent"></i>Recent Orders
+            <i class="bi bi-box-seam me-2 text-accent"></i>Product Performance
         </h5>
-        <a asp-page="/Admin/Orders/Index" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-            View All
-        </a>
+        <span class="text-muted small">Top 10 by revenue</span>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size:.88rem">
+        <table class="table table-hover align-middle mb-0" style="font-size:.86rem">
             <thead class="table-light">
                 <tr>
-                    <th class="ps-4">Order #</th>
-                    <th>Customer</th>
-                    <th>Address</th>
-                    <th>Governorate</th>
-                    <th class="text-end">Total</th>
-                    <th class="text-center">Status</th>
-                    <th class="text-muted pe-4">Date</th>
+                    <th class="ps-4">Product</th>
+                    <th class="text-center">Views</th>
+                    <th class="text-center">Add to Cart</th>
+                    <th class="text-center">Units Sold</th>
+                    <th class="text-end">Revenue</th>
+                    <th class="text-center">Sell-Through</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var order in Model.RecentOrders)
+                @foreach (var p in Model.TopProducts)
                 {
-                    var badgeStyle = order.Status switch
-                    {
-                        ZamaneStore.Modules.Orders.Models.OrderStatus.Pending => "background:#fef3c7;color:#92400e",
-                        ZamaneStore.Modules.Orders.Models.OrderStatus.Confirmed => "background:#dbeafe;color:#1e40af",
-                        ZamaneStore.Modules.Orders.Models.OrderStatus.Shipped => "background:#ede9fe;color:#5b21b6",
-                        ZamaneStore.Modules.Orders.Models.OrderStatus.Delivered => "background:#d1fae5;color:#065f46",
-                        ZamaneStore.Modules.Orders.Models.OrderStatus.Cancelled => "background:#fee2e2;color:#991b1b",
-                        _ => "background:#f3f4f6;color:#374151"
-                    };
+                    var str = (double)p.SellThroughRate;
+                    var strColor = str >= 0.7 ? "#16a34a" : str >= 0.4 ? "#d97706" : "#dc2626";
                     <tr>
-                        <td class="ps-4 fw-semibold">#@order.Id</td>
-                        <td>
-                            <div>@order.Customer.FullName</div>
-                            <small class="text-muted">@order.Customer.WhatsApp</small>
-                        </td>
-                        <td>@order.Customer.Address</td>
-                        <td>@order.Customer.Governorate</td>
-                        <td class="text-end fw-semibold">EGP @order.TotalAmount.ToString("N0")</td>
+                        <td class="ps-4 fw-semibold">@p.ProductName</td>
+                        <td class="text-center">@p.TotalViews.ToString("N0")</td>
+                        <td class="text-center">@p.AddToCartCount.ToString("N0")</td>
+                        <td class="text-center">@p.UnitsSold.ToString("N0")</td>
+                        <td class="text-end fw-semibold">EGP @p.Revenue.ToString("N0")</td>
                         <td class="text-center">
-                            <span class="badge px-2 py-1 rounded-pill" style="@badgeStyle;font-size:.75rem">
-                                @order.Status
+                            <span class="fw-bold" style="color:@strColor">
+                                @p.SellThroughPct
                             </span>
-                        </td>
-                        <td class="text-muted pe-4" style="font-size:.8rem">
-                            @order.CreatedAt.ToString("dd MMM yyyy")
                         </td>
                     </tr>
                 }
-                @if (!Model.RecentOrders.Any())
+                @if (!Model.TopProducts.Any())
                 {
                     <tr>
                         <td colspan="6" class="text-center text-muted py-4">
-                            No orders yet
+                            No product data yet. Snapshots run every hour.
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
+    </div>
+</div>
+
+@* ── Top Pages + Recent Orders ────────────────────────────────────────── *@
+<div class="row g-3 mb-4">
+    <div class="col-md-5">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="px-4 pt-4 pb-2 fw-bold" style="color:var(--zs-primary)">
+                <i class="bi bi-bar-chart me-2 text-accent"></i>Top Pages
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" style="font-size:.85rem">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">#</th>
+                            <th>Page</th>
+                            <th class="text-end pe-4">Views</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            int rank = 1;
+                        }
+                        @foreach (var (name, views) in Model.TopPages)
+                        {
+                            <tr>
+                                <td class="ps-4 text-muted">@rank++</td>
+                                <td class="fw-semibold" style="max-width:180px;
+                                         overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                                    @name
+                                </td>
+                                <td class="text-end pe-4">@views.ToString("N0")</td>
+                            </tr>
+                        }
+                        @if (!Model.TopPages.Any())
+                        {
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-3">No data yet</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="px-4 pt-4 pb-2 fw-bold" style="color:var(--zs-primary)">
+                <i class="bi bi-clock-history me-2 text-accent"></i>Recent Orders
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" style="font-size:.85rem">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Order</th>
+                            <th>Customer</th>
+                            <th class="text-end">Total</th>
+                            <th class="text-center pe-4">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var o in Model.RecentOrders)
+                        {
+                            var badge = o.Status switch
+                            {
+                                ZamaneStore.Modules.Orders.Models.OrderStatus.Pending => "background:#fef3c7;color:#92400e",
+                                ZamaneStore.Modules.Orders.Models.OrderStatus.Confirmed => "background:#dbeafe;color:#1e40af",
+                                ZamaneStore.Modules.Orders.Models.OrderStatus.Shipped => "background:#ede9fe;color:#5b21b6",
+                                ZamaneStore.Modules.Orders.Models.OrderStatus.Delivered => "background:#d1fae5;color:#065f46",
+                                ZamaneStore.Modules.Orders.Models.OrderStatus.Cancelled => "background:#fee2e2;color:#991b1b",
+                                _ => "background:#f3f4f6;color:#374151"
+                            };
+                            <tr>
+                                <td class="ps-4 fw-semibold">#@o.Id</td>
+                                <td>
+                                    @o.Customer.FullName
+                                    <div class="text-muted" style="font-size:.75rem">
+                                        @o.CreatedAt.ToString("dd MMM")
+                                    </div>
+                                </td>
+                                <td class="text-end fw-semibold">EGP @o.TotalAmount.ToString("N0")</td>
+                                <td class="text-center pe-4">
+                                    <span class="badge rounded-pill px-2"
+                                          style="@badge;font-size:.73rem">@o.Status</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>

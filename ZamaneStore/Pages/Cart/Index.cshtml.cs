@@ -2,13 +2,21 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using ZamaneStore.Data;
 using ZamaneStore.Infrastructure.Cart;
+using ZamaneStore.Modules.Analytics.Models;
+using ZamaneStore.Modules.Analytics.Services;
 
 namespace ZamaneStore.Pages.Cart;
 
 public class IndexModel : PageModel
 {
     private readonly AppDbContext _db;
-    public IndexModel(AppDbContext db) => _db = db;
+    private readonly IAnalyticsService _analytics;
+
+    public IndexModel(AppDbContext db, IAnalyticsService analytics)
+    {
+        _db = db;
+        _analytics = analytics;
+    }
 
     public List<CartItem> CartItems { get; private set; } = new();
     public decimal SubTotal { get; private set; }
@@ -18,14 +26,14 @@ public class IndexModel : PageModel
     {
         LoadCart();
         Message = TempData["CartMessage"] as string;
+        // CartViewed is tracked by middleware (GET /Cart/Index)
     }
 
-    // ── Add item (called from product card forms) ─────────────────────────
-    public async Task<IActionResult> OnPostAddAsync(int productId, int quantity = 1)
+    public async Task<IActionResult> OnPostAddAsync(int productId, int quantity,
+                                                    string? addToCartKey = null)
     {
         var product = await _db.Products.FindAsync(productId);
-        if (product is null || !product.IsActive)
-            return RedirectToPage();
+        if (product is null || !product.IsActive) return RedirectToPage();
 
         if (quantity < 1) quantity = 1;
 
@@ -38,25 +46,39 @@ public class IndexModel : PageModel
             ImagePath = product.ImagePath
         });
 
+        // Use provided key or generate one
+        var idemKey = addToCartKey ?? Guid.NewGuid().ToString();
+        var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
+
+        await _analytics.TrackEventAsync(new AnalyticsEvent
+        {
+            IdempotencyKey = idemKey,
+            SessionId = sessionId,
+            EventType = AnalyticsEventType.AddToCart,
+            Path = "/Cart/Index",
+            PageName = "Shopping Cart",
+            Timestamp = DateTime.UtcNow,
+            ProductId = product.Id,
+            ProductName = product.Name,
+            Quantity = quantity
+        });
+
         TempData["CartMessage"] = $"'{product.Name}' added to cart!";
         return RedirectToPage();
     }
 
-    // ── Update quantity ───────────────────────────────────────────────────
     public IActionResult OnPostUpdateQuantity(int productId, int quantity)
     {
         CartSessionHelper.UpdateQuantity(HttpContext.Session, productId, quantity);
         return RedirectToPage();
     }
 
-    // ── Remove item ───────────────────────────────────────────────────────
     public IActionResult OnPostRemove(int productId)
     {
         CartSessionHelper.Remove(HttpContext.Session, productId);
         return RedirectToPage();
     }
 
-    // ── Clear entire cart ─────────────────────────────────────────────────
     public IActionResult OnPostClear()
     {
         CartSessionHelper.ClearCart(HttpContext.Session);

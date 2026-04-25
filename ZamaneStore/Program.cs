@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
 using ZamaneStore.Infrastructure.Services;
+using ZamaneStore.Modules.Analytics; // ضفنا ده
 using ZamaneStore.Modules.Analytics.Middleware;
 using ZamaneStore.Modules.Shipping.Services;
 
@@ -13,13 +14,13 @@ var builder = WebApplication.CreateBuilder(args);
 // ── Razor Pages ───────────────────────────────────────────────────────────
 builder.Services.AddRazorPages(options =>
 {
-    // Lock the entire /Admin folder behind authentication
     options.Conventions.AuthorizeFolder("/Admin");
 });
 
+// ── Analytics Module (السطر الجديد) ───────────────────────────────────────
+builder.Services.AddAnalyticsModule();
+
 // ── EF Core + SQLite ──────────────────────────────────────────────────────
-// SQLite saves ~80–150 MB RAM vs SQL Server (no separate DB process).
-// To switch DB: replace UseSqlite with UseSqlServer / UseNpgsql — one line.
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(
         builder.Configuration.GetConnectionString("Default")
@@ -30,8 +31,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<IShippingService, ShippingService>();
 builder.Services.AddScoped<IImageService, ImageService>();
 
-// ── Session (In-Memory, no Redis needed) ─────────────────────────────────
-// Cart is stored in session as JSON. 20-minute idle timeout.
+// ── Session ──────────────────────────────────────────────────────────────
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
@@ -42,7 +42,7 @@ builder.Services.AddSession(options =>
     options.Cookie.Name = ".ZamaneStore.Session";
 });
 
-// ── Authentication (simple cookie auth for admin) ─────────────────────────
+// ── Authentication ────────────────────────────────────────────────────────
 builder.Services.AddAuthentication("ZamaneAdminCookies")
     .AddCookie("ZamaneAdminCookies", options =>
     {
@@ -72,10 +72,8 @@ builder.Services.AddAntiforgery(options =>
 var app = builder.Build();
 
 // ════════════════════════════════════════════════════════════════════════════
-// DATABASE INITIALIZATION — EnsureCreated (no migrations)
+// DATABASE INITIALIZATION
 // ════════════════════════════════════════════════════════════════════════════
-// Creates zamane.db + all tables + seeds shipping rates on first run.
-// Idempotent: safe to call on every startup — does nothing if DB exists.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -95,7 +93,6 @@ if (!app.Environment.IsDevelopment())
 app.UseResponseCompression();
 app.UseHttpsRedirection();
 
-// Static files — 7-day browser cache header for all assets
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
@@ -107,10 +104,7 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseRouting();
 app.UseSession();
 
-// Analytics AFTER routing so Request.Path is fully resolved.
-// Must be BEFORE UseAuthentication so even unauthenticated hits are tracked.
-app.UseAnalytics();
-
+app.UseAnalytics(); // الميدل وير ده بيستخدم الـ IAnalyticsService داخلياً
 app.UseAuthentication();
 app.UseAuthorization();
 

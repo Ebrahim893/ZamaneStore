@@ -13,6 +13,7 @@ public class IndexModel : PageModel
 {
     private readonly AppDbContext _db;
     private readonly IShippingService _shipping;
+    // IAnalyticsService not needed here — tracking fires on Confirmation page
 
     public IndexModel(AppDbContext db, IShippingService shipping)
     {
@@ -20,39 +21,31 @@ public class IndexModel : PageModel
         _shipping = shipping;
     }
 
-    // ── View data ─────────────────────────────────────────────────────────
     public List<CartItem> CartItems { get; private set; } = new();
-    public List<ShippingRate> ShippingRates { get; private set; } = new();
+    public List<Modules.Shipping.Models.ShippingRate> ShippingRates { get; private set; } = new();
     public decimal SubTotal { get; private set; }
     public decimal ShippingCost { get; private set; }
     public decimal TotalAmount { get; private set; }
 
-    // ── Form input ────────────────────────────────────────────────────────
     [BindProperty]
     public CheckoutInput Input { get; set; } = new();
 
-    // ─────────────────────────────────────────────────────────────────────
     public async Task<IActionResult> OnGetAsync()
     {
         CartItems = CartSessionHelper.GetCart(HttpContext.Session);
-        if (!CartItems.Any())
-            return RedirectToPage("/Cart/Index");
+        if (!CartItems.Any()) return RedirectToPage("/Cart/Index");
 
         ShippingRates = await _shipping.GetAllRatesAsync();
         SubTotal = CartItems.Sum(c => c.LineTotal);
-        ShippingCost = 0;     // shown as "calculated" until governorate is chosen
         TotalAmount = SubTotal;
 
         return Page();
     }
 
-    // ── POST: Place order ─────────────────────────────────────────────────
     public async Task<IActionResult> OnPostAsync()
     {
         CartItems = CartSessionHelper.GetCart(HttpContext.Session);
-
-        if (!CartItems.Any())
-            return RedirectToPage("/Cart/Index");
+        if (!CartItems.Any()) return RedirectToPage("/Cart/Index");
 
         if (!ModelState.IsValid)
         {
@@ -61,13 +54,11 @@ public class IndexModel : PageModel
             return Page();
         }
 
-        // ── Calculate shipping ────────────────────────────────────────────
         SubTotal = CartItems.Sum(c => c.LineTotal);
         ShippingCost = await _shipping.CalculateShippingAsync(Input.Governorate, SubTotal);
         TotalAmount = SubTotal + ShippingCost;
 
-        // ── Persist customer ──────────────────────────────────────────────
-        var customer = new Customer
+        var customer = new Modules.Orders.Models.Customer
         {
             FullName = Input.FullName.Trim(),
             WhatsApp = Input.WhatsApp.Trim(),
@@ -77,20 +68,19 @@ public class IndexModel : PageModel
             CreatedAt = DateTime.UtcNow
         };
         _db.Customers.Add(customer);
-        await _db.SaveChangesAsync();   // get the Customer.Id
+        await _db.SaveChangesAsync();
 
-        // ── Persist order ─────────────────────────────────────────────────
-        var order = new Order
+        var order = new Modules.Orders.Models.Order
         {
             CustomerId = customer.Id,
             SubTotal = SubTotal,
             ShippingCost = ShippingCost,
             TotalAmount = TotalAmount,
-            Status = OrderStatus.Pending,
+            Status = Modules.Orders.Models.OrderStatus.Pending,
             PaymentMethod = "Cash on Delivery",
             Notes = Input.Notes?.Trim(),
             CreatedAt = DateTime.UtcNow,
-            Items = CartItems.Select(c => new OrderItem
+            Items = CartItems.Select(c => new Modules.Orders.Models.OrderItem
             {
                 ProductId = c.ProductId,
                 UnitPrice = c.Price,
@@ -100,39 +90,42 @@ public class IndexModel : PageModel
         _db.Orders.Add(order);
         await _db.SaveChangesAsync();
 
-        // ── Clear cart ────────────────────────────────────────────────────
         CartSessionHelper.ClearCart(HttpContext.Session);
+
+        // ── Set CheckoutCompleted key in TempData ──────────────────────────
+        // TempData survives exactly ONE redirect. The Confirmation page reads
+        // this key and uses it as the idempotency key for the completion event.
+        // A subsequent page refresh clears TempData → no double-counting.
+        TempData["CheckoutKey_" + order.Id] = Guid.NewGuid().ToString();
 
         return RedirectToPage("/Checkout/Confirmation", new { orderId = order.Id });
     }
 }
 
-// ── Strongly-typed form input ─────────────────────────────────────────────
+// Simple view-model for the checkout form used by the Razor page.
+// Placed in the same namespace/file so the page can bind to it.
+// You can move this to a dedicated folder (e.g. Modules/Checkout/Models or Pages/Checkout/Models)
+// if you prefer a separate file.
 public class CheckoutInput
 {
-    [Required(ErrorMessage = "Full name is required.")]
-    [MaxLength(100)]
-    [Display(Name = "Full Name")]
+    [Required]
+    [Display(Name = "Full name")]
     public string FullName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "WhatsApp number is required.")]
-    [MaxLength(20)]
-    [Phone(ErrorMessage = "Enter a valid phone number.")]
-    [Display(Name = "WhatsApp Number")]
+    [Required]
+    [Display(Name = "WhatsApp")]
     public string WhatsApp { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Please select your governorate.")]
-    public string Governorate { get; set; } = string.Empty;
-
-    [Required(ErrorMessage = "Delivery address is required.")]
-    [MaxLength(500)]
-    [Display(Name = "Delivery Address")]
-    public string Address { get; set; } = string.Empty;
-
-    [MaxLength(10)]
-    [Display(Name = "Postal Code")]
     public string? PostalCode { get; set; }
 
-    [MaxLength(500)]
+    [Required]
+    [Display(Name = "Governorate")]
+    public string Governorate { get; set; } = string.Empty;
+
+    [Required]
+    [Display(Name = "Address")]
+    public string Address { get; set; } = string.Empty;
+
+    [MaxLength(1000)]
     public string? Notes { get; set; }
 }

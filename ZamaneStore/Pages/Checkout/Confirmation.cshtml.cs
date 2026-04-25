@@ -1,7 +1,9 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
+using ZamaneStore.Modules.Analytics.Models;
+using ZamaneStore.Modules.Analytics.Services;
 using ZamaneStore.Modules.Orders.Models;
 
 namespace ZamaneStore.Pages.Checkout;
@@ -9,9 +11,15 @@ namespace ZamaneStore.Pages.Checkout;
 public class ConfirmationModel : PageModel
 {
     private readonly AppDbContext _db;
-    public ConfirmationModel(AppDbContext db) => _db = db;
+    private readonly IAnalyticsService _analytics;
 
-    public Order Order { get; private set; } = null!;
+    public ConfirmationModel(AppDbContext db, IAnalyticsService analytics)
+    {
+        _db = db;
+        _analytics = analytics;
+    }
+
+    public Modules.Orders.Models.Order Order { get; private set; } = null!;
 
     public async Task<IActionResult> OnGetAsync(int orderId)
     {
@@ -22,10 +30,32 @@ public class ConfirmationModel : PageModel
                 .ThenInclude(i => i.Product)
             .FirstOrDefaultAsync(o => o.Id == orderId);
 
-        if (order is null)
-            return NotFound();
-
+        if (order is null) return NotFound();
         Order = order;
+
+        // ── Track CheckoutCompleted — ONCE PER ORDER ───────────────────────
+        // TempData persists for exactly one redirect, so the key only
+        // exists when the user arrives from the checkout POST redirect.
+        // If they bookmark or refresh this URL later, TempData is empty
+        // and we skip the event — zero duplicate completions.
+        var checkoutKey = TempData["CheckoutKey_" + orderId] as string;
+        if (!string.IsNullOrEmpty(checkoutKey))
+        {
+            var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
+
+            await _analytics.TrackEventAsync(new AnalyticsEvent
+            {
+                IdempotencyKey = checkoutKey,   // set by Checkout/Index POST
+                SessionId = sessionId,
+                EventType = AnalyticsEventType.CheckoutCompleted,
+                Path = "/Checkout/Confirmation",
+                PageName = "Order Confirmation",
+                Timestamp = DateTime.UtcNow,
+                OrderId = order.Id,
+                OrderValue = order.TotalAmount
+            });
+        }
+
         return Page();
     }
 }
