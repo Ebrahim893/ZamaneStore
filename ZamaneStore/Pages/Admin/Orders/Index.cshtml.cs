@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -7,59 +7,84 @@ using ZamaneStore.Modules.Orders.Models;
 
 namespace ZamaneStore.Pages.Admin.Orders;
 
+[Authorize]
 public class IndexModel : PageModel
 {
     private readonly AppDbContext _db;
     public IndexModel(AppDbContext db) => _db = db;
 
-    [BindProperty(SupportsGet = true)]
-    public string? Status { get; set; }
-
-    [BindProperty(SupportsGet = true)]
-    public string? Search { get; set; }
-
     public List<Order> Orders { get; private set; } = new();
+    public string? FilterStatus { get; private set; }
+    public string? Message { get; private set; }
 
-    public int PendingCount { get; private set; }
-    public int ConfirmedCount { get; private set; }
-    public int ShippedCount { get; private set; }
-    public int DeliveredCount { get; private set; }
-
-    public async Task OnGetAsync()
+    public async Task OnGetAsync(string? status)
     {
+        FilterStatus = status;
+
         var query = _db.Orders
             .AsNoTracking()
             .Include(o => o.Customer)
             .Include(o => o.Items)
+                .ThenInclude(i => i.Product)
+            .OrderByDescending(o => o.CreatedAt)
             .AsQueryable();
 
-        if (!string.IsNullOrEmpty(Status) && Enum.TryParse<OrderStatus>(Status, out var statusEnum))
-            query = query.Where(o => o.Status == statusEnum);
+        if (!string.IsNullOrEmpty(status) &&
+            Enum.TryParse<OrderStatus>(status, out var parsed))
+        {
+            query = query.Where(o => o.Status == parsed);
+        }
 
-        if (!string.IsNullOrWhiteSpace(Search))
-            query = query.Where(o =>
-                o.Customer.FullName.Contains(Search) ||
-                o.Customer.WhatsApp.Contains(Search) ||
-                o.Id.ToString() == Search);
-
-        Orders = await query.OrderByDescending(o => o.CreatedAt).ToListAsync();
-
-        // Counts for tabs
-        PendingCount = await _db.Orders.CountAsync(o => o.Status == OrderStatus.Pending);
-        ConfirmedCount = await _db.Orders.CountAsync(o => o.Status == OrderStatus.Confirmed);
-        ShippedCount = await _db.Orders.CountAsync(o => o.Status == OrderStatus.Shipped);
-        DeliveredCount = await _db.Orders.CountAsync(o => o.Status == OrderStatus.Delivered);
+        Orders = await query.Take(200).ToListAsync();
+        Message = TempData["AdminMsg"] as string;
     }
 
-    public async Task<IActionResult> OnPostUpdateStatusAsync(int id, OrderStatus newStatus)
+    public async Task<IActionResult> OnPostUpdateStatusAsync(int orderId, string newStatus)
     {
-        var order = await _db.Orders.FindAsync(id);
+        if (!Enum.TryParse<OrderStatus>(newStatus, out var status))
+            return BadRequest();
+
+        var order = await _db.Orders
+            .Include(o => o.Items)
+            .ThenInclude(i => i.Product)
+            .FirstOrDefaultAsync(o => o.Id == orderId);
+
         if (order is null) return NotFound();
 
-        order.Status = newStatus;
+        // تحديد الحالات التي تعتبر "نشطة" (يتم خصم المخزون فيها)
+        bool IsActiveStatus(OrderStatus s) =>
+            s == OrderStatus.Confirmed || s == OrderStatus.Shipped || s == OrderStatus.Delivered;
+
+        bool wasActive = IsActiveStatus(order.Status);
+        bool isActive = IsActiveStatus(status);
+
+        // إذا انتقل من حالة "غير نشطة" إلى "نشطة" -> خصم المخزون
+        if (!wasActive && isActive)
+        {
+            foreach (var item in order.Items)
+            {
+                if (item.Product != null)
+                    item.Product.StockQuantity -= item.Quantity;
+            }
+        }
+        // إذا انتقل من حالة "نشطة" إلى "غير نشطة" -> إرجاع المخزون
+        else if (wasActive && !isActive)
+        {
+            foreach (var item in order.Items)
+            {
+                if (item.Product != null)
+                    item.Product.StockQuantity += item.Quantity;
+            }
+        }
+        // ملاحظة: إذا كان (wasActive && isActive) أو (!wasActive && !isActive) 
+        // لا نحتاج لأي تغيير في المخزون لأن الحالة لا تزال في نفس المجموعة.
+
+        order.Status = status;
+        order.UpdatedAt = DateTime.UtcNow;
+
         await _db.SaveChangesAsync();
 
-        TempData["Success"] = $"Order #{id} status updated to {newStatus}.";
-        return RedirectToPage(new { Status, Search });
+        TempData["AdminMsg"] = $"Order #{orderId} updated to '{status}'.";
+        return RedirectToPage(new { status = FilterStatus });
     }
 }

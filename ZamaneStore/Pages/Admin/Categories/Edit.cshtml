@@ -1,0 +1,30 @@
+﻿@page "{id:int}"
+@model ZamaneStore.Pages.Admin.Categories.EditModel
+@{
+    ViewData["Title"] = "Edit Category";
+    Layout = "_AdminLayout";
+
+}
+
+<form method="post" enctype="multipart/form-data">
+    <input type="hidden" asp-for="Category.Id" />
+
+    @if (!string.IsNullOrEmpty(Model.Category.ImagePath))
+    {
+        <div class="mb-3">
+            <img src="@Model.Category.ImagePath" style="max-width: 150px;" />
+        </div>
+    }
+
+    <div class="mb-3">
+        <label asp-for="Category.Name"></label>
+        <input asp-for="Category.Name" class="form-control" />
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="ImageFile">Category Image</label>
+        <input type="file" asp-for="ImageFile" class="form-control" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save Changes</button>
+</form>

@@ -112,6 +112,7 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\bin\Debug\net8.0\zh-Hant\Microsoft.CodeA
 E:\Dev Projects\ZamaneStore\ZamaneStore\bin\Debug\net8.0\zh-Hant\Microsoft.CodeAnalysis.resources.dll
 E:\Dev Projects\ZamaneStore\ZamaneStore\bin\Debug\net8.0\zh-Hant\Microsoft.CodeAnalysis.Workspaces.resources.dll
 E:\Dev Projects\ZamaneStore\ZamaneStore\Data\AppDbContext.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Infrastructure\Cart\CartSessionHelper.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Infrastructure\Services\ImageService.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Analytics\Middleware\AnalyticsMiddleware.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Analytics\Models\AnalyticsLog.cs
@@ -158,6 +159,7 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\obj\Debug\net8.0\ZamaneStore.MvcApplicat
 E:\Dev Projects\ZamaneStore\ZamaneStore\obj\Debug\net8.0\ZamaneStore.pdb
 E:\Dev Projects\ZamaneStore\ZamaneStore\obj\Debug\net8.0\ZamaneStore.RazorAssemblyInfo.cache
 E:\Dev Projects\ZamaneStore\ZamaneStore\obj\Debug\net8.0\ZamaneStore.RazorAssemblyInfo.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\obj\Debug\net8.0\ZamaneStore.sourcelink.json
 E:\Dev Projects\ZamaneStore\ZamaneStore\obj\Debug\net8.0\ref\ZamaneStore.dll
 E:\Dev Projects\ZamaneStore\ZamaneStore\obj\Debug\net8.0\refint\ZamaneStore.dll
 E:\Dev Projects\ZamaneStore\ZamaneStore\obj\Debug\net8.0\scopedcss\bundle\ZamaneStore.styles.css
@@ -182,6 +184,10 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\_ViewImports.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\_ViewStart.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Dashboard.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Dashboard.cshtml.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Login.cshtml
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Login.cshtml.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Logout.cshtml
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Logout.cshtml.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Orders\Index.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Orders\Index.cshtml.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Products\Edit.cshtml
@@ -263,3 +269,5 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\wwwroot\lib\jquery-validation\dist\jquer
 E:\Dev Projects\ZamaneStore\ZamaneStore\wwwroot\lib\jquery-validation-unobtrusive\jquery.validate.unobtrusive.js
 E:\Dev Projects\ZamaneStore\ZamaneStore\wwwroot\lib\jquery-validation-unobtrusive\jquery.validate.unobtrusive.min.js
 E:\Dev Projects\ZamaneStore\ZamaneStore\wwwroot\lib\jquery-validation-unobtrusive\LICENSE.txt
+E:\Dev Projects\ZamaneStore\ZamaneStore\wwwroot\uploads\products\24b7ff82bf2348d7b9d7d1a3cefc4eb7.webp
+E:\Dev Projects\ZamaneStore\ZamaneStore\wwwroot\uploads\products\a7c209c497ad4942b219d11621ff48a9.webp

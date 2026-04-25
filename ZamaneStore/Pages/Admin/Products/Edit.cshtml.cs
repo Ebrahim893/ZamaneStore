@@ -1,126 +1,193 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using ZamaneStore.Data;
 using ZamaneStore.Infrastructure.Services;
 using ZamaneStore.Modules.Catalog.Models;
 
 namespace ZamaneStore.Pages.Admin.Products;
 
-
+[Authorize]
 public class EditModel : PageModel
 {
     private readonly AppDbContext _db;
-    private readonly IImageService _imageService;
+    private readonly IImageService _images;
 
-    public EditModel(AppDbContext db, IImageService imageService)
+    public EditModel(AppDbContext db, IImageService images)
     {
         _db = db;
-        _imageService = imageService;
+        _images = images;
     }
 
-    [BindProperty]
-    public ProductInputModel Input { get; set; } = new();
-
-    public bool IsNew => Input.Id == 0;
+    [BindProperty] public ProductInput Input { get; set; } = new();
+    public bool IsEdit { get; private set; }
     public string? ExistingImagePath { get; private set; }
 
+    // قائمة التصنيفات للعرض في الـ Dropdown
+    public List<SelectListItem> Categories { get; set; } = new();
+
+    // ── Helper to load categories ─────────────────────────────────────────
+    private async Task LoadCategoriesAsync()
+    {
+        Categories = await _db.Categories
+            .OrderBy(c => c.Name)
+            .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
+            .ToListAsync();
+    }
+
+    // ── GET ───────────────────────────────────────────────────────────────
     public async Task<IActionResult> OnGetAsync(int? id)
     {
-        if (id.HasValue)
-        {
-            var product = await _db.Products.FindAsync(id.Value);
-            if (product is null) return NotFound();
+        await LoadCategoriesAsync(); // تحميل القائمة
 
-            Input = new ProductInputModel
-            {
-                Id = product.Id,
-                Name = product.Name,
-                Description = product.Description,
-                Price = product.Price,
-                StockQuantity = product.StockQuantity,
-                IsActive = product.IsActive
-            };
-            ExistingImagePath = product.ImagePath;
+        if (id is null)
+        {
+            IsEdit = false;
+            return Page();
         }
+
+        var product = await _db.Products.FindAsync(id.Value);
+        if (product is null) return NotFound();
+
+        IsEdit = true;
+        ExistingImagePath = product.ImagePath;
+        Input = new ProductInput
+        {
+            Id = product.Id,
+            Name = product.Name,
+            Description = product.Description,
+            Price = product.Price,
+            StockQuantity = product.StockQuantity,
+            IsActive = product.IsActive,
+            CategoryId = product.CategoryId // جلب التصنيف الحالي
+        };
+
         return Page();
     }
 
+    // ── POST ──────────────────────────────────────────────────────────────
     public async Task<IActionResult> OnPostAsync()
     {
-        if (!ModelState.IsValid) return Page();
+        ModelState.Remove(nameof(Input.ImageFile));
+
+        if (!ModelState.IsValid)
+        {
+            await LoadCategoriesAsync(); // إعادة تحميل القائمة في حالة فشل الـ Validation
+            return Page();
+        }
 
         if (Input.Id == 0)
-        {
-            // Create new product
-            var product = new Product
-            {
-                Name = Input.Name,
-                Description = Input.Description,
-                Price = Input.Price,
-                StockQuantity = Input.StockQuantity,
-                IsActive = Input.IsActive
-            };
-
-            if (Input.Image is not null && Input.Image.Length > 0)
-                product.ImagePath = await _imageService.SaveProductImageAsync(Input.Image);
-
-            _db.Products.Add(product);
-            await _db.SaveChangesAsync();
-
-            // تم تصحيح السطر أدناه
-            TempData["Success"] = $"{product.Name} created successfully!";
-        }
+            return await CreateAsync();
         else
+            return await UpdateAsync();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    private async Task<IActionResult> CreateAsync()
+    {
+        var product = new Product
         {
-            // Update existing
-            var product = await _db.Products.FindAsync(Input.Id);
-            if (product is null) return NotFound();
+            Name = Input.Name.Trim(),
+            Description = Input.Description?.Trim(),
+            Price = Input.Price,
+            StockQuantity = Input.StockQuantity,
+            IsActive = Input.IsActive,
+            CategoryId = Input.CategoryId, // حفظ التصنيف
+            CreatedAt = DateTime.UtcNow
+        };
 
-            product.Name = Input.Name;
-            product.Description = Input.Description;
-            product.Price = Input.Price;
-            product.StockQuantity = Input.StockQuantity;
-            product.IsActive = Input.IsActive;
-
-            if (Input.Image is not null && Input.Image.Length > 0)
+        if (Input.ImageFile is { Length: > 0 })
+        {
+            try
             {
-                // Delete old image
-                if (!string.IsNullOrEmpty(product.ImagePath))
-                    await _imageService.DeleteImageAsync(product.ImagePath);
-
-                product.ImagePath = await _imageService.SaveProductImageAsync(Input.Image);
+                product.ImagePath = await _images.SaveProductImageAsync(Input.ImageFile);
             }
-
-            await _db.SaveChangesAsync();
-
-            // تم تصحيح السطر أدناه
-            TempData["Success"] = $"{product.Name} updated successfully!";
+            catch (Exception ex)
+            {
+                ModelState.AddModelError(nameof(Input.ImageFile), ex.Message);
+                await LoadCategoriesAsync();
+                return Page();
+            }
         }
 
+        _db.Products.Add(product);
+        await _db.SaveChangesAsync();
+
+        TempData["AdminMsg"] = $"Product '{product.Name}' created successfully.";
+        return RedirectToPage("/Admin/Products/Index");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    private async Task<IActionResult> UpdateAsync()
+    {
+        var product = await _db.Products.FindAsync(Input.Id);
+        if (product is null) return NotFound();
+
+        product.Name = Input.Name.Trim();
+        product.Description = Input.Description?.Trim();
+        product.Price = Input.Price;
+        product.StockQuantity = Input.StockQuantity;
+        product.IsActive = Input.IsActive;
+        product.CategoryId = Input.CategoryId; // تحديث التصنيف
+        product.UpdatedAt = DateTime.UtcNow;
+
+        if (Input.ImageFile is { Length: > 0 })
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(product.ImagePath))
+                    await _images.DeleteImageAsync(product.ImagePath);
+
+                product.ImagePath = await _images.SaveProductImageAsync(Input.ImageFile);
+            }
+            catch (Exception ex)
+            {
+                ModelState.AddModelError(nameof(Input.ImageFile), ex.Message);
+                ExistingImagePath = product.ImagePath;
+                IsEdit = true;
+                await LoadCategoriesAsync();
+                return Page();
+            }
+        }
+
+        await _db.SaveChangesAsync();
+
+        TempData["AdminMsg"] = $"Product '{product.Name}' updated successfully.";
         return RedirectToPage("/Admin/Products/Index");
     }
 }
 
-public class ProductInputModel
+// ── Strongly-typed form ───────────────────────────────────────────────────
+public class ProductInput
 {
     public int Id { get; set; }
 
-    [Required(ErrorMessage = "Product name is required")]
+    [Required(ErrorMessage = "Product name is required.")]
     [MaxLength(200)]
     public string Name { get; set; } = string.Empty;
 
     [MaxLength(2000)]
     public string? Description { get; set; }
 
-    [Required, Range(0.01, 999999.99, ErrorMessage = "Price must be greater than 0")]
+    [Required(ErrorMessage = "Price is required.")]
+    [Range(0.01, 999999.99, ErrorMessage = "Price must be greater than zero.")]
+    [Column(TypeName = "decimal(18,2)")]
     public decimal Price { get; set; }
 
-    [Required, Range(0, 99999)]
+    [Range(0, 100000, ErrorMessage = "Stock must be between 0 and 100,000.")]
+    [Display(Name = "Stock Quantity")]
     public int StockQuantity { get; set; }
+
+    [Display(Name = "Category")]
+    [Required(ErrorMessage = "Please select a category.")]
+    public int CategoryId { get; set; } // حقل التصنيف
 
     public bool IsActive { get; set; } = true;
 
-    public IFormFile? Image { get; set; }
+    [Display(Name = "Product Image")]
+    public IFormFile? ImageFile { get; set; }
 }

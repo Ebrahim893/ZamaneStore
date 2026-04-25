@@ -1,8 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 using ZamaneStore.Data;
+using ZamaneStore.Infrastructure.Cart;
 using ZamaneStore.Modules.Catalog.Models;
 
 namespace ZamaneStore.Pages.Products;
@@ -13,54 +12,40 @@ public class DetailModel : PageModel
     public DetailModel(AppDbContext db) => _db = db;
 
     public Product Product { get; private set; } = null!;
-    public List<Product> RelatedProducts { get; private set; } = new();
 
     [BindProperty]
     public int Quantity { get; set; } = 1;
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
-        var product = await _db.Products
-            .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == id && p.IsActive);
+        var product = await _db.Products.FindAsync(id);
 
-        if (product is null) return NotFound();
+        if (product is null || !product.IsActive)
+            return NotFound();
 
         Product = product;
-
-        // Related products (latest active, excluding current)
-        RelatedProducts = await _db.Products
-            .AsNoTracking()
-            .Where(p => p.IsActive && p.Id != id)
-            .OrderByDescending(p => p.CreatedAt)
-            .Take(4)
-            .ToListAsync();
-
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAddToCartAsync(int id, int quantity)
+    public async Task<IActionResult> OnPostAddToCartAsync(int id)
     {
-        var product = await _db.Products
-            .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == id && p.IsActive);
+        var product = await _db.Products.FindAsync(id);
+        if (product is null || !product.IsActive)
+            return NotFound();
 
-        if (product is null || product.StockQuantity < quantity)
+        if (Quantity < 1) Quantity = 1;
+        if (Quantity > product.StockQuantity) Quantity = product.StockQuantity;
+
+        CartSessionHelper.AddOrUpdate(HttpContext.Session, new CartItem
         {
-            TempData["Error"] = "Product unavailable or insufficient stock.";
-            return RedirectToPage(new { id });
-        }
+            ProductId = product.Id,
+            Name = product.Name,
+            Price = product.Price,
+            Quantity = Quantity,
+            ImagePath = product.ImagePath
+        });
 
-        // Load cart from session
-        var cartJson = HttpContext.Session.GetString("cart") ?? "{}";
-        var cart = JsonSerializer.Deserialize<Dictionary<string, int>>(cartJson) ?? new();
-
-        var key = id.ToString();
-        cart[key] = (cart.TryGetValue(key, out var existing) ? existing : 0) + quantity;
-
-        HttpContext.Session.SetString("cart", JsonSerializer.Serialize(cart));
-
-        TempData["Success"] = $"{product.Name} added to cart!";
+        TempData["CartMessage"] = $"'{product.Name}' added to cart.";
         return RedirectToPage("/Cart/Index");
     }
 }

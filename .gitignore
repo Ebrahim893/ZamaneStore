@@ -150,7 +150,10 @@ coverage*.info
 # Visual Studio code coverage results
 *.coverage
 *.coveragexml
-
+# SQLite temporary files
+*.db-shm
+*.db-wal
+*.db-journal
 # NCrunch
 _NCrunch_*
 .*crunch*.local.xml

@@ -1,129 +1,249 @@
 ﻿@page
 @model ZamaneStore.Pages.Admin.DashboardModel
 @{
-    ViewData["Title"] = "Dashboard — ZamaneStore Admin";
+    ViewData["Title"] = "Dashboard";
     Layout = "_AdminLayout";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold mb-0">📊 Dashboard</h2>
-    <span class="text-muted small">Last 30 days</span>
+    <h2 class="fw-bold mb-0" style="color:var(--zs-primary)">
+        <i class="bi bi-speedometer2 me-2 text-accent"></i>Dashboard
+    </h2>
+    <span class="text-muted small">
+        <i class="bi bi-calendar3 me-1"></i>Last 30 days
+    </span>
 </div>
 
-<!-- KPI Cards -->
+<!-- ══ KPI Cards ════════════════════════════════════════════════════════ -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <div class="card stat-card border-0 shadow-sm h-100">
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100 rounded-3">
             <div class="card-body text-center py-4">
-                <div class="stat-icon text-primary mb-2">👁</div>
+                <i class="bi bi-eye fs-2 text-primary d-block mb-2"></i>
                 <div class="display-6 fw-bold">@Model.TotalPageViews.ToString("N0")</div>
                 <div class="text-muted small">Page Views</div>
+                <div class="text-muted" style="font-size:.75rem">
+                    @Model.UniqueVisitors.ToString("N0") unique visitors
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="card stat-card border-0 shadow-sm h-100">
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100 rounded-3">
             <div class="card-body text-center py-4">
-                <div class="stat-icon text-success mb-2">🛒</div>
+                <i class="bi bi-cart-check fs-2 text-success d-block mb-2"></i>
                 <div class="display-6 fw-bold">@Model.AddToCartEvents.ToString("N0")</div>
                 <div class="text-muted small">Add to Cart</div>
+                <div class="text-muted" style="font-size:.75rem">
+                    @Model.CartConversionRate% cart rate
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="card stat-card border-0 shadow-sm h-100">
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100 rounded-3">
             <div class="card-body text-center py-4">
-                <div class="stat-icon text-warning mb-2">💳</div>
-                <div class="display-6 fw-bold">@Model.CheckoutEvents.ToString("N0")</div>
-                <div class="text-muted small">Checkouts</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="card stat-card border-0 shadow-sm h-100">
-            <div class="card-body text-center py-4">
-                <div class="stat-icon text-danger mb-2">📦</div>
+                <i class="bi bi-bag-check fs-2 text-warning d-block mb-2"></i>
                 <div class="display-6 fw-bold">@Model.TotalOrders.ToString("N0")</div>
                 <div class="text-muted small">Total Orders</div>
+                <div class="text-muted" style="font-size:.75rem">
+                    @Model.PendingOrders pending
+                </div>
             </div>
         </div>
     </div>
-</div>
-
-<!-- Revenue + Funnel -->
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <h5 class="card-title fw-semibold">💰 Revenue</h5>
-                <div class="display-5 fw-bold text-success">
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100 rounded-3">
+            <div class="card-body text-center py-4">
+                <i class="bi bi-cash-stack fs-2 text-danger d-block mb-2"></i>
+                <div class="display-6 fw-bold" style="font-size:1.6rem">
                     EGP @Model.TotalRevenue.ToString("N0")
                 </div>
-                <p class="text-muted small mt-1 mb-0">@Model.PendingOrders pending orders awaiting confirmation</p>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-8">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <h5 class="card-title fw-semibold mb-3">🔀 Conversion Funnel</h5>
-                <div class="funnel-step mb-2">
-                    <div class="d-flex justify-content-between mb-1">
-                        <span>Page Views</span>
-                        <strong>@Model.TotalPageViews.ToString("N0")</strong>
-                    </div>
-                    <div class="progress" style="height:8px">
-                        <div class="progress-bar bg-primary" style="width:100%"></div>
-                    </div>
-                </div>
-                <div class="funnel-step mb-2">
-                    <div class="d-flex justify-content-between mb-1">
-                        <span>Added to Cart <span class="badge bg-primary-subtle text-primary ms-1">@Model.CartConversionRate%</span></span>
-                        <strong>@Model.AddToCartEvents.ToString("N0")</strong>
-                    </div>
-                    <div class="progress" style="height:8px">
-                        <div class="progress-bar bg-success" style="width:@Model.CartConversionRate%"></div>
-                    </div>
-                </div>
-                <div class="funnel-step">
-                    <div class="d-flex justify-content-between mb-1">
-                        <span>Reached Checkout <span class="badge bg-warning-subtle text-warning ms-1">@Model.CheckoutConversionRate%</span></span>
-                        <strong>@Model.CheckoutEvents.ToString("N0")</strong>
-                    </div>
-                    <div class="progress" style="height:8px">
-                        <div class="progress-bar bg-warning" style="width:@Model.CheckoutConversionRate%"></div>
-                    </div>
+                <div class="text-muted small">Revenue (Delivered)</div>
+                <div class="text-muted" style="font-size:.75rem">
+                    @Model.TotalProducts active products
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Top Pages Table -->
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-transparent border-0 fw-semibold">📄 Top Pages (Last 30 Days)</div>
+<!-- ══ Funnel + Top Pages ════════════════════════════════════════════════ -->
+<div class="row g-3 mb-4">
+
+    <!-- Conversion Funnel -->
+    <div class="col-md-5">
+        <div class="card border-0 shadow-sm h-100 rounded-3">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
+                    <i class="bi bi-funnel me-2 text-accent"></i>Conversion Funnel
+                </h5>
+
+                <!-- Step 1 -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-semibold small">
+                            <i class="bi bi-eye me-1 text-primary"></i>Page Views
+                        </span>
+                        <span class="fw-bold small">@Model.TotalPageViews.ToString("N0")</span>
+                    </div>
+                    <div class="progress rounded-pill" style="height:10px">
+                        <div class="progress-bar bg-primary" style="width:100%"></div>
+                    </div>
+                    <div class="text-muted" style="font-size:.74rem;margin-top:2px">100% baseline</div>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-semibold small">
+                            <i class="bi bi-cart-plus me-1 text-success"></i>
+                            Add to Cart
+                            <span class="badge ms-1 px-2"
+                                  style="background:#d1fae5;color:#065f46;font-size:.7rem">
+                                @Model.CartConversionRate%
+                            </span>
+                        </span>
+                        <span class="fw-bold small">@Model.AddToCartEvents.ToString("N0")</span>
+                    </div>
+                    <div class="progress rounded-pill" style="height:10px">
+                        <div class="progress-bar bg-success"
+                             style="width:@(Math.Min(Model.CartConversionRate, 100))%"></div>
+                    </div>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="mb-0">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-semibold small">
+                            <i class="bi bi-bag-check me-1 text-warning"></i>
+                            Checkout
+                            <span class="badge ms-1 px-2"
+                                  style="background:#fef3c7;color:#92400e;font-size:.7rem">
+                                @Model.CheckoutConversionRate%
+                            </span>
+                        </span>
+                        <span class="fw-bold small">@Model.CheckoutEvents.ToString("N0")</span>
+                    </div>
+                    <div class="progress rounded-pill" style="height:10px">
+                        <div class="progress-bar bg-warning"
+                             style="width:@(Math.Min(Model.CheckoutConversionRate, 100))%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Pages -->
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm h-100 rounded-3">
+            <div class="card-body p-0">
+                <div class="px-4 pt-4 pb-2 fw-bold" style="color:var(--zs-primary)">
+                    <i class="bi bi-bar-chart me-2 text-accent"></i>Top Pages (30 days)
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size:.88rem">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4" style="width:36px">#</th>
+                                <th>Path</th>
+                                <th class="text-end pe-4">Views</th>
+                                <th class="text-end pe-4">%</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                int rank = 1;
+                            }
+                            @foreach (var (path, views) in Model.TopPages)
+                            {
+                                var pct = Model.TotalPageViews > 0
+                                ? (double)views / Model.TotalPageViews * 100
+                                : 0;
+                                <tr>
+                                    <td class="ps-4 text-muted">@rank++</td>
+                                    <td><code style="font-size:.82rem">@path</code></td>
+                                    <td class="text-end pe-4">@views.ToString("N0")</td>
+                                    <td class="text-end pe-4">@pct.ToString("F1")%</td>
+                                </tr>
+                            }
+                            @if (!Model.TopPages.Any())
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-4">
+                                        No data yet
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ══ Recent Orders ════════════════════════════════════════════════════ -->
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="d-flex justify-content-between align-items-center px-4 pt-4 pb-2">
+        <h5 class="fw-bold mb-0" style="color:var(--zs-primary)">
+            <i class="bi bi-clock-history me-2 text-accent"></i>Recent Orders
+        </h5>
+        <a asp-page="/Admin/Orders/Index" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+            View All
+        </a>
+    </div>
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0" style="font-size:.88rem">
             <thead class="table-light">
                 <tr>
-                    <th>#</th>
-                    <th>Path</th>
-                    <th class="text-end">Views</th>
-                    <th class="text-end">% of Total</th>
+                    <th class="ps-4">Order #</th>
+                    <th>Customer</th>
+                    <th>Address</th>
+                    <th>Governorate</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-muted pe-4">Date</th>
                 </tr>
             </thead>
             <tbody>
-                @{
-                    int rank = 1;
-                }
-                @foreach (var (path, views) in Model.TopPages)
+                @foreach (var order in Model.RecentOrders)
                 {
-                    var pct = Model.TotalPageViews > 0 ? (double)views / Model.TotalPageViews * 100 : 0;
+                    var badgeStyle = order.Status switch
+                    {
+                        ZamaneStore.Modules.Orders.Models.OrderStatus.Pending => "background:#fef3c7;color:#92400e",
+                        ZamaneStore.Modules.Orders.Models.OrderStatus.Confirmed => "background:#dbeafe;color:#1e40af",
+                        ZamaneStore.Modules.Orders.Models.OrderStatus.Shipped => "background:#ede9fe;color:#5b21b6",
+                        ZamaneStore.Modules.Orders.Models.OrderStatus.Delivered => "background:#d1fae5;color:#065f46",
+                        ZamaneStore.Modules.Orders.Models.OrderStatus.Cancelled => "background:#fee2e2;color:#991b1b",
+                        _ => "background:#f3f4f6;color:#374151"
+                    };
                     <tr>
-                        <td class="text-muted">@rank++</td>
-                        <td><code>@path</code></td>
-                        <td class="text-end">@views.ToString("N0")</td>
-                        <td class="text-end">@pct.ToString("F1")%</td>
+                        <td class="ps-4 fw-semibold">#@order.Id</td>
+                        <td>
+                            <div>@order.Customer.FullName</div>
+                            <small class="text-muted">@order.Customer.WhatsApp</small>
+                        </td>
+                        <td>@order.Customer.Address</td>
+                        <td>@order.Customer.Governorate</td>
+                        <td class="text-end fw-semibold">EGP @order.TotalAmount.ToString("N0")</td>
+                        <td class="text-center">
+                            <span class="badge px-2 py-1 rounded-pill" style="@badgeStyle;font-size:.75rem">
+                                @order.Status
+                            </span>
+                        </td>
+                        <td class="text-muted pe-4" style="font-size:.8rem">
+                            @order.CreatedAt.ToString("dd MMM yyyy")
+                        </td>
+                    </tr>
+                }
+                @if (!Model.RecentOrders.Any())
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            No orders yet
+                        </td>
                     </tr>
                 }
             </tbody>

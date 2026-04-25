@@ -5,154 +5,135 @@
     Layout = "_AdminLayout";
 }
 
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert @(Model.IsError ? "alert-warning" : "alert-success") d-flex align-items-center gap-2 mb-4 py-2">
+        <i class="bi @(Model.IsError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")"></i>
+        @Model.Message
+    </div>
+}
+
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <p class="text-muted mb-0 small">Manage your product catalog</p>
+        <span class="text-muted small">@Model.Products.Count product(s) total</span>
     </div>
-    <a asp-page="/Admin/Products/Edit" class="btn btn-sm px-4 py-2 fw-semibold"
-       style="background:var(--admin-accent);color:#fff;border-radius:8px">
+    <a asp-page="/Admin/Products/Edit" class="btn btn-sm px-4 fw-semibold"
+       style="background:#e94560;color:#fff;border-radius:8px">
         <i class="bi bi-plus-lg me-1"></i>Add Product
     </a>
 </div>
 
-<!-- Search & Filter -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body p-3">
-        <form method="get" class="d-flex gap-2 flex-wrap">
-            <div class="input-group" style="max-width:320px">
-                <span class="input-group-text bg-white border-end-0">
-                    <i class="bi bi-search text-muted"></i>
-                </span>
-                <input type="text" name="Search" value="@Model.Search"
-                       class="form-control border-start-0"
-                       placeholder="Search products…" />
-            </div>
-            <div class="form-check form-switch d-flex align-items-center gap-2 ms-2">
-                <input class="form-check-input" type="checkbox" name="ActiveOnly"
-                       value="true" @(Model.ActiveOnly == true ? "checked" : "")
-                       id="activeSwitch" onchange="this.form.submit()" />
-                <label class="form-check-label small fw-medium" for="activeSwitch">Active only</label>
-            </div>
-            <button type="submit" class="btn btn-outline-secondary btn-sm">Filter</button>
-            @if (!string.IsNullOrEmpty(Model.Search) || Model.ActiveOnly == true)
-            {
-                <a asp-page="/Admin/Products/Index" class="btn btn-sm btn-light">Clear</a>
-            }
-        </form>
-    </div>
-</div>
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:.88rem">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4" style="width:60px">Image</th>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th class="text-end">Price</th>
+                    <th class="text-center">Stock</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-center pe-4">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Products)
+                {
+                    <tr class="@(!p.IsActive ? "table-secondary text-muted" : "")">
+                        <td class="ps-4">
+                            <img src="@(p.ImagePath ?? "/images/no-image.webp")"
+                                 alt="@p.Name"
+                                 class="rounded-2"
+                                 style="width:44px;height:44px;object-fit:cover" />
+                        </td>
+                        <td>
+                            <div class="fw-semibold">@p.Name</div>
+                            @if (!string.IsNullOrEmpty(p.Description))
+                            {
+                                <small class="text-muted">
+                                    @(p.Description.Length > 60
+                                                                ? p.Description[..60] + "…"
+                                                                : p.Description)
+                        </small>
+                                                }
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border">
+                                @(p.Category?.Name ?? "No Category")
+                            </span>
+                        </td>
+                        <td class="text-end fw-semibold">EGP @p.Price.ToString("N2")</td>
+                        <td class="text-center">
+                            @if (p.StockQuantity == 0)
+                            {
+                                <span class="badge"
+                                      style="background:#fee2e2;color:#991b1b;font-size:.75rem">
+                                    Out of Stock
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge"
+                                      style="background:#d1fae5;color:#065f46;font-size:.75rem">
+                                    @p.StockQuantity in stock
+                                </span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            <span class="badge rounded-pill px-2"
+                                  style="@(p.IsActive
+                                                                      ? "background:#dbeafe;color:#1e40af"
+                                                                      : "background:#f3f4f6;color:#6b7280");font-size:.75rem">
+                            @(p.IsActive ? "Active" : "Hidden")
+                        </span>
+                    </td>
+                    <td class="text-center pe-4">
+                        <div class="d-flex justify-content-center gap-1">
+                            <!-- Edit -->
+                            <a asp-page="/Admin/Products/Edit" asp-route-id="@p.Id"
+                               class="btn btn-sm btn-outline-secondary px-2 py-1"
+                               title="Edit">
+                                <i class="bi bi-pencil"></i>
+                            </a>
 
-<!-- Products Table -->
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
-        <span class="fw-semibold small">@Model.Products.Count product@(Model.Products.Count == 1 ? "" : "s")</span>
-    </div>
-    @if (!Model.Products.Any())
-    {
-        <div class="card-body text-center py-5">
-            <i class="bi bi-box-seam" style="font-size:3rem;color:#dee2e6"></i>
-            <h5 class="mt-3 text-muted">No products found</h5>
-            <a asp-page="/Admin/Products/Edit" class="btn btn-sm mt-2"
-               style="background:var(--admin-accent);color:#fff">Add First Product</a>
-        </div>
-    }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 admin-table">
-                <thead class="table-light">
-                    <tr>
-                        <th>Product</th>
-                        <th>Price</th>
-                        <th>Stock</th>
-                        <th>Status</th>
-                        <th>Added</th>
-                        <th class="text-end">Actions</th>
+                                <!-- Toggle Active -->
+                                <form method="post" asp-page-handler="Toggle">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@p.Id" />
+                                    <button type="submit"
+                                            class="btn btn-sm @(p.IsActive ? "btn-outline-warning" : "btn-outline-success") px-2 py-1"
+                                            title="@(p.IsActive ? "Hide" : "Publish")">
+                                        <i class="bi @(p.IsActive ? "bi-eye-slash" : "bi-eye")"></i>
+                                    </button>
+                                </form>
+
+                                <!-- Delete -->
+                                <form method="post" asp-page-handler="Delete"
+                                      onsubmit="return confirm('Delete \'@p.Name\'? This cannot be undone.')">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@p.Id" />
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger px-2 py-1"
+                                            title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach (var product in Model.Products)
-                    {
-                        <tr>
-                            <td>
-                                <div class="d-flex align-items-center gap-3">
-                                    <img src="@(product.ImagePath ?? "/img/placeholder.webp")"
-                                         class="rounded-2"
-                                         style="width:48px;height:48px;object-fit:cover"
-                                         alt="@product.Name"
-                                         onerror="this.src='/img/placeholder.webp'" />
-                                    <div>
-                                        <div class="fw-semibold" style="font-size:.9rem">@product.Name</div>
-                                        @if (!string.IsNullOrEmpty(product.Description))
-                                        {
-                                            <div class="text-muted small text-truncate" style="max-width:240px">
-                                                @product.Description
-                                            </div>
-                                        }
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="fw-semibold" style="color:var(--admin-accent)">
-                                EGP @product.Price.ToString("N0")
-                            </td>
-                            <td>
-                                @if (product.StockQuantity == 0)
-                                {
-                                    <span class="badge bg-danger-subtle text-danger">Out of stock</span>
                                 }
-                                else if (product.StockQuantity <= 5)
-                                {
-                                    <span class="badge bg-warning-subtle text-warning">@product.StockQuantity left</span>
-                                }
-                                else
-                                {
-                                    <span class="text-muted">@product.StockQuantity</span>
-                                }
-                            </td>
-                            <td>
-                                @if (product.IsActive)
-                                {
-                                    <span class="badge bg-success-subtle text-success px-2 py-1">Active</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-secondary-subtle text-secondary px-2 py-1">Hidden</span>
-                                }
-                            </td>
-                            <td class="text-muted small">@product.CreatedAt.ToString("MMM d, yyyy")</td>
-                            <td>
-                                <div class="d-flex gap-1 justify-content-end">
-                                    <a asp-page="/Products/Detail" asp-route-id="@product.Id"
-                                       target="_blank" class="btn btn-sm btn-outline-secondary"
-                                       title="View on store">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a asp-page="/Admin/Products/Edit" asp-route-id="@product.Id"
-                                       class="btn btn-sm btn-outline-primary" title="Edit">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-                                    <form method="post" asp-page-handler="Toggle" class="d-inline">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@product.Id" />
-                                        <button type="submit" class="btn btn-sm btn-outline-warning"
-                                                title="@(product.IsActive ? "Hide" : "Show")">
-                                            <i class="bi bi-@(product.IsActive ? "eye-slash" : "eye")"></i>
-                                        </button>
-                                    </form>
-                                    <form method="post" asp-page-handler="Delete" class="d-inline"
-                                          onsubmit="return confirm('Remove @Html.Raw(product.Name.Replace("'", "\\'")) from store?')">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@product.Id" />
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
+
+                @if (!Model.Products.Any())
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-5">
+                            <i class="bi bi-box-seam fs-2 d-block mb-2"></i>
+                            No products yet. <a asp-page="/Admin/Products/Edit">Add your first product →</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>

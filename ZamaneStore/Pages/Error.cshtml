@@ -1,34 +1,33 @@
 ﻿@page
-@model ErrorModel
 @{
-    ViewData["Title"] = "Oops — Something went wrong";
+    ViewData["Title"] = "Error";
+    var statusCode = HttpContext.Response.StatusCode;
+    var isNotFound = statusCode == 404;
 }
 
-<div class="container py-5 text-center">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="mb-4" style="font-size:6rem;line-height:1">😕</div>
-            <h1 class="fw-black mb-2" style="font-size:2rem;color:var(--zs-primary)">
-                Something Went Wrong
-            </h1>
-            <p class="text-muted mb-1">
-                We're sorry — an unexpected error occurred.
-            </p>
-            @if (Model.RequestId is not null)
-            {
-                <p class="text-muted small mb-4">
-                    Request ID: <code>@Model.RequestId</code>
-                </p>
-            }
-            <div class="d-flex justify-content-center gap-3 mt-4">
-                <a asp-page="/Index" class="btn btn-primary-zs px-5 py-3">
-                    <i class="bi bi-house me-2"></i>Go Home
-                </a>
-                <a href="https://wa.me/201000000000" target="_blank"
-                   class="btn btn-outline-secondary px-4 py-3">
-                    <i class="bi bi-whatsapp text-success me-2"></i>Contact Support
-                </a>
-            </div>
-        </div>
+<div class="container py-5" style="max-width:560px;text-align:center">
+    <div style="font-size:5rem;margin-bottom:1rem">
+        @(isNotFound ? "🔍" : "⚠️")
+    </div>
+    <h2 class="fw-bold mb-2" style="color:#1a1a2e">
+        @(isNotFound ? "Page Not Found" : "Something Went Wrong")
+    </h2>
+    <p class="text-muted mb-4">
+        @if (isNotFound)
+        {
+            <text>The page you're looking for doesn't exist or has been moved.</text>
+        }
+        else
+        {
+            <text>An unexpected error occurred. Please try again or contact us via WhatsApp.</text>
+        }
+    </p>
+    <div class="d-flex gap-3 justify-content-center flex-wrap">
+        <a asp-page="/Index" class="btn btn-zs-primary px-4">
+            <i class="bi bi-house me-2"></i>Go Home
+        </a>
+        <a href="https://wa.me/201000000000" class="btn btn-success px-4" target="_blank">
+            <i class="bi bi-whatsapp me-2"></i>Contact Support
+        </a>
     </div>
 </div>

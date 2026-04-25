@@ -4,171 +4,157 @@
 @{
     ViewData["Title"] = "Orders";
     Layout = "_AdminLayout";
+
+    string BadgeStyle(OrderStatus s) => s switch
+    {
+        OrderStatus.Pending => "background:#fef3c7;color:#92400e",
+        OrderStatus.Confirmed => "background:#dbeafe;color:#1e40af",
+        OrderStatus.Shipped => "background:#ede9fe;color:#5b21b6",
+        OrderStatus.Delivered => "background:#d1fae5;color:#065f46",
+        OrderStatus.Cancelled => "background:#fee2e2;color:#991b1b",
+        _ => "background:#f3f4f6;color:#374151"
+    };
 }
 
-<!-- Status Tab Bar -->
-<div class="d-flex gap-2 mb-4 flex-wrap">
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert alert-success d-flex align-items-center gap-2 mb-3 py-2">
+        <i class="bi bi-check-circle-fill"></i> @Model.Message
+    </div>
+}
+
+<div class="d-flex gap-2 flex-wrap mb-4">
     <a asp-page="/Admin/Orders/Index"
-       class="btn btn-sm @(string.IsNullOrEmpty(Model.Status) ? "btn-dark" : "btn-outline-secondary")">
-        All Orders
+       class="btn btn-sm rounded-pill px-3 @(Model.FilterStatus == null ? "btn-dark" : "btn-outline-secondary")">
+        All
     </a>
-    <a asp-page="/Admin/Orders/Index" asp-route-status="Pending"
-       class="btn btn-sm @(Model.Status == "Pending" ? "btn-warning" : "btn-outline-warning")">
-        Pending
-        @if (Model.PendingCount > 0)
-        {
-            <span class="badge bg-warning text-dark ms-1">@Model.PendingCount</span>
-        }
-    </a>
-    <a asp-page="/Admin/Orders/Index" asp-route-status="Confirmed"
-       class="btn btn-sm @(Model.Status == "Confirmed" ? "btn-info text-white" : "btn-outline-info")">
-        Confirmed <span class="badge bg-info text-white ms-1">@Model.ConfirmedCount</span>
-    </a>
-    <a asp-page="/Admin/Orders/Index" asp-route-status="Shipped"
-       class="btn btn-sm @(Model.Status == "Shipped" ? "btn-primary" : "btn-outline-primary")">
-        Shipped <span class="badge bg-primary ms-1">@Model.ShippedCount</span>
-    </a>
-    <a asp-page="/Admin/Orders/Index" asp-route-status="Delivered"
-       class="btn btn-sm @(Model.Status == "Delivered" ? "btn-success" : "btn-outline-success")">
-        Delivered <span class="badge bg-success ms-1">@Model.DeliveredCount</span>
-    </a>
-    <a asp-page="/Admin/Orders/Index" asp-route-status="Cancelled"
-       class="btn btn-sm @(Model.Status == "Cancelled" ? "btn-danger" : "btn-outline-danger")">
-        Cancelled
-    </a>
-</div>
-
-<!-- Search -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body p-3">
-        <form method="get" class="d-flex gap-2">
-            <input type="hidden" name="Status" value="@Model.Status" />
-            <div class="input-group" style="max-width:360px">
-                <span class="input-group-text bg-white border-end-0">
-                    <i class="bi bi-search text-muted"></i>
-                </span>
-                <input type="text" name="Search" value="@Model.Search"
-                       class="form-control border-start-0"
-                       placeholder="Search by name, WhatsApp or order #" />
-            </div>
-            <button class="btn btn-outline-secondary btn-sm">Search</button>
-            @if (!string.IsNullOrEmpty(Model.Search))
-            {
-                <a asp-page="/Admin/Orders/Index" asp-route-status="@Model.Status"
-                   class="btn btn-sm btn-light">Clear</a>
-            }
-        </form>
-    </div>
-</div>
-
-<!-- Orders Table -->
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-transparent py-3">
-        <span class="fw-semibold small">@Model.Orders.Count order@(Model.Orders.Count == 1 ? "" : "s")</span>
-    </div>
-
-    @if (!Model.Orders.Any())
+    @foreach (var s in Enum.GetValues<OrderStatus>())
     {
-        <div class="card-body text-center py-5">
-            <i class="bi bi-bag-x" style="font-size:3rem;color:#dee2e6"></i>
-            <h5 class="mt-3 text-muted">No orders found</h5>
-        </div>
+        <a asp-page="/Admin/Orders/Index" asp-route-status="@s"
+           class="btn btn-sm rounded-pill px-3 @(Model.FilterStatus == s.ToString() ? "btn-dark" : "btn-outline-secondary")">
+            @s
+        </a>
     }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 admin-table">
-                <thead class="table-light">
+</div>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:.87rem">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4">Order #</th>
+                    <th>Customer</th>
+                    <th>Governorate</th>
+                    <th>Items</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-center">Date</th>
+                    <th class="text-center pe-4">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var order in Model.Orders)
+                {
                     <tr>
-                        <th>#</th>
-                        <th>Customer</th>
-                        <th>Items</th>
-                        <th>Total</th>
-                        <th>Status</th>
-                        <th>Date</th>
-                        <th class="text-end">Actions</th>
+                        <td class="ps-4 fw-semibold">#@order.Id</td>
+                        <td>
+                            <div class="fw-semibold">@order.Customer.FullName</div>
+                            <a href="https://wa.me/@order.Customer.WhatsApp.Replace("+", "").Replace(" ", "")"
+                               class="text-success small text-decoration-none" target="_blank">
+                                <i class="bi bi-whatsapp me-1"></i>@order.Customer.WhatsApp
+                            </a>
+                        </td>
+                        <td>@order.Customer.Governorate</td>
+                        <td>@order.Items.Count item(s)</td>
+                        <td class="text-end fw-semibold">EGP @order.TotalAmount.ToString("N0")</td>
+                        <td class="text-center">
+                            <span class="badge rounded-pill px-2 py-1" style="@BadgeStyle(order.Status);font-size:.75rem">
+                                @order.Status
+                            </span>
+                        </td>
+                        <td class="text-center text-muted">@order.CreatedAt.ToString("dd MMM yy")</td>
+                        <td class="text-center pe-4">
+                            <div class="d-flex gap-1 justify-content-center">
+                                <a asp-page="/Admin/Orders/Print" asp-route-id="@order.Id"
+                                   class="btn btn-sm btn-light border" target="_blank" title="Print Invoice">
+                                    <i class="bi bi-printer"></i>
+                                </a>
+                                <button class="btn btn-sm btn-light border" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#details-@order.Id">
+                                    <i class="bi bi-chevron-down"></i>
+                                </button>
+                                <form method="post" asp-page-handler="UpdateStatus" class="d-flex gap-1">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="orderId" value="@order.Id" />
+                                    <select name="newStatus" class="form-select form-select-sm" style="width:100px">
+                                        @foreach (var s in Enum.GetValues<OrderStatus>())
+                                        {
+                                            <option value="@s" selected="@(s == order.Status)">@s</option>
+                                        }
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary px-2" title="Save">
+                                        <i class="bi bi-check-lg"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach (var order in Model.Orders)
-                    {
-                        <tr>
-                            <td>
-                                <span class="fw-semibold text-muted">#@order.Id</span>
-                            </td>
-                            <td>
-                                <div class="fw-semibold" style="font-size:.9rem">@order.Customer.FullName</div>
-                                <div class="text-muted small">
-                                    <i class="bi bi-whatsapp text-success me-1"></i>
-                                    <a href="https://wa.me/@order.Customer.WhatsApp.Replace("+", "")"
-                                       target="_blank" class="text-muted text-decoration-none">
-                                        @order.Customer.WhatsApp
-                                    </a>
-                                </div>
-                                <div class="text-muted small">
-                                    <i class="bi bi-geo-alt me-1"></i>@order.Customer.Governorate
-                                </div>
-                            </td>
-                            <td>
-                                <span class="badge bg-light text-dark border">
-                                    @order.Items.Count item@(order.Items.Count == 1 ? "" : "s")
-                                </span>
-                            </td>
-                            <td>
-                                <div class="fw-bold" style="color:var(--admin-accent)">
-                                    EGP @order.TotalAmount.ToString("N0")
-                                </div>
-                                <small class="text-muted">+ EGP @order.ShippingCost.ToString("N0") ship</small>
-                            </td>
-                            <td>
-                                <span class="badge status-@order.Status.ToString() px-3 py-2 rounded-pill">
-                                    @order.Status
-                                </span>
-                            </td>
-                            <td class="text-muted small">
-                                @order.CreatedAt.ToString("MMM d")<br>
-                                <span class="text-muted" style="font-size:.75rem">@order.CreatedAt.ToString("HH:mm")</span>
-                            </td>
-                            <td>
-                                <div class="d-flex gap-1 justify-content-end flex-wrap">
-                                    <!-- WhatsApp quick contact -->
-                                    <a href="https://wa.me/@order.Customer.WhatsApp.Replace("+", "").Replace(" ", "")?text=Hello+@Uri.EscapeDataString(order.Customer.FullName)+regarding+order+%23@order.Id"
-                                       target="_blank"
-                                       class="btn btn-sm btn-outline-success" title="WhatsApp">
-                                        <i class="bi bi-whatsapp"></i>
-                                    </a>
 
-                                    <!-- Status dropdown -->
-                                    <div class="dropdown">
-                                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle"
-                                                data-bs-toggle="dropdown">
-                                            Update
-                                        </button>
-                                        <ul class="dropdown-menu dropdown-menu-end">
-                                            @foreach (OrderStatus s in Enum.GetValues<OrderStatus>())
-                                            {
-                                                if (s != order.Status)
-                                                {
-                                                    <li>
-                                                        <form method="post" asp-page-handler="UpdateStatus">
-                                                            @Html.AntiForgeryToken()
-                                                            <input type="hidden" name="id" value="@order.Id" />
-                                                            <input type="hidden" name="newStatus" value="@s" />
-                                                            <button type="submit" class="dropdown-item">
-                                                                Mark as @s
-                                                            </button>
-                                                        </form>
-                                                    </li>
-                                                }
-                                            }
-                                        </ul>
-                                    </div>
+                    <tr class="collapse" id="details-@order.Id">
+                        <td colspan="8" class="bg-light p-3">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <h6 class="fw-bold mb-2">Shipping Address:</h6>
+                                    <p class="text-muted small">@order.Customer.Address</p>
+                                    <hr />
+                                    <p class="text-muted small">Created: @order.CreatedAt.ToString("g")</p>
                                 </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
+                                <div class="col-md-8">
+                                    <h6 class="fw-bold mb-2">Order Items:</h6>
+                                    <table class="table table-sm table-bordered bg-white shadow-sm">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Product</th>
+                                                <th class="text-center">Qty</th>
+                                                <th class="text-end">Price</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @{
+                                                // حساب المجموع الفرعي للمنتجات داخل الحلقة
+                                                var subTotal = order.Items.Sum(i => i.LineTotal);
+                                                var shippingFee = order.TotalAmount - subTotal;
+                                            }
+                                            @foreach (var item in order.Items)
+                                            {
+                                                <tr>
+                                                    <td>@(item.Product?.Name ?? "Product Deleted")</td>
+                                                    <td class="text-center">@item.Quantity</td>
+                                                    <td class="text-end">EGP @item.UnitPrice.ToString("N0")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                        <tfoot class="table-light">
+                                            <tr>
+                                                <td colspan="2" class="text-end fw-bold">Subtotal:</td>
+                                                <td class="text-end">EGP @subTotal.ToString("N0")</td>
+                                            </tr>
+                                            <tr>
+                                                <td colspan="2" class="text-end fw-bold">Shipping:</td>
+                                                <td class="text-end">EGP @shippingFee.ToString("N0")</td>
+                                            </tr>
+                                            <tr>
+                                                <td colspan="2" class="text-end fw-bold">Total:</td>
+                                                <td class="text-end text-primary fw-bold">EGP @order.TotalAmount.ToString("N0")</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>

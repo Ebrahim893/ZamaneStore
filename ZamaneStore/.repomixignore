@@ -1,0 +1,15 @@
+# Ignore build artifacts
+bin/
+obj/
+.vs/
+
+# Ignore source control
+.git/
+
+# Ignore package folders
+node_modules/
+.packages/
+
+# Ignore internal meta files
+*.log
+*.tmp

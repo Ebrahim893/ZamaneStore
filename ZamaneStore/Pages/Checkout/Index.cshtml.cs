@@ -1,43 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
-using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 using ZamaneStore.Data;
+using ZamaneStore.Infrastructure.Cart;
 using ZamaneStore.Modules.Orders.Models;
+using ZamaneStore.Modules.Shipping.Models;
 using ZamaneStore.Modules.Shipping.Services;
 
 namespace ZamaneStore.Pages.Checkout;
-
-public class CheckoutInputModel
-{
-    [Required, MaxLength(100)]
-    public string FullName { get; set; } = string.Empty;
-
-    [Required, MaxLength(20), Phone]
-    public string WhatsApp { get; set; } = string.Empty;
-
-    [Required]
-    public string Governorate { get; set; } = string.Empty;
-
-    [Required, MaxLength(500)]
-    public string Address { get; set; } = string.Empty;
-
-    [MaxLength(10)]
-    public string? PostalCode { get; set; }
-
-    public string? Notes { get; set; }
-}
-
-public class CartSummaryItem
-{
-    public int ProductId { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public decimal Price { get; set; }
-    public int Quantity { get; set; }
-    public string? ImagePath { get; set; }
-    public decimal LineTotal => Price * Quantity;
-}
 
 public class IndexModel : PageModel
 {
@@ -50,140 +20,119 @@ public class IndexModel : PageModel
         _shipping = shipping;
     }
 
-    [BindProperty]
-    public CheckoutInputModel Input { get; set; } = new();
-
-    public List<CartSummaryItem> CartItems { get; private set; } = new();
-    public Dictionary<string, decimal> ShippingRates { get; private set; } = new();
-
+    // ── View data ─────────────────────────────────────────────────────────
+    public List<CartItem> CartItems { get; private set; } = new();
+    public List<ShippingRate> ShippingRates { get; private set; } = new();
     public decimal SubTotal { get; private set; }
     public decimal ShippingCost { get; private set; }
-    public decimal TotalAmount => SubTotal + ShippingCost;
+    public decimal TotalAmount { get; private set; }
 
+    // ── Form input ────────────────────────────────────────────────────────
+    [BindProperty]
+    public CheckoutInput Input { get; set; } = new();
+
+    // ─────────────────────────────────────────────────────────────────────
     public async Task<IActionResult> OnGetAsync()
     {
-        await LoadAsync();
+        CartItems = CartSessionHelper.GetCart(HttpContext.Session);
         if (!CartItems.Any())
             return RedirectToPage("/Cart/Index");
+
+        ShippingRates = await _shipping.GetAllRatesAsync();
+        SubTotal = CartItems.Sum(c => c.LineTotal);
+        ShippingCost = 0;     // shown as "calculated" until governorate is chosen
+        TotalAmount = SubTotal;
+
         return Page();
     }
 
+    // ── POST: Place order ─────────────────────────────────────────────────
     public async Task<IActionResult> OnPostAsync()
     {
-        await LoadAsync();
+        CartItems = CartSessionHelper.GetCart(HttpContext.Session);
 
         if (!CartItems.Any())
             return RedirectToPage("/Cart/Index");
 
         if (!ModelState.IsValid)
+        {
+            ShippingRates = await _shipping.GetAllRatesAsync();
+            SubTotal = CartItems.Sum(c => c.LineTotal);
             return Page();
+        }
 
-        // Recalculate shipping for selected governorate
+        // ── Calculate shipping ────────────────────────────────────────────
+        SubTotal = CartItems.Sum(c => c.LineTotal);
         ShippingCost = await _shipping.CalculateShippingAsync(Input.Governorate, SubTotal);
+        TotalAmount = SubTotal + ShippingCost;
 
-        // Create or find customer
-        var customer = await _db.Customers
-            .FirstOrDefaultAsync(c => c.WhatsApp == Input.WhatsApp);
-
-        if (customer is null)
+        // ── Persist customer ──────────────────────────────────────────────
+        var customer = new Customer
         {
-            customer = new Customer
-            {
-                FullName = Input.FullName,
-                WhatsApp = Input.WhatsApp,
-                Governorate = Input.Governorate,
-                Address = Input.Address,
-                PostalCode = Input.PostalCode
-            };
-            _db.Customers.Add(customer);
-            await _db.SaveChangesAsync();
-        }
-        else
-        {
-            // Update address info
-            customer.FullName = Input.FullName;
-            customer.Governorate = Input.Governorate;
-            customer.Address = Input.Address;
-        }
+            FullName = Input.FullName.Trim(),
+            WhatsApp = Input.WhatsApp.Trim(),
+            Governorate = Input.Governorate,
+            Address = Input.Address.Trim(),
+            PostalCode = Input.PostalCode?.Trim(),
+            CreatedAt = DateTime.UtcNow
+        };
+        _db.Customers.Add(customer);
+        await _db.SaveChangesAsync();   // get the Customer.Id
 
-        // Create order
+        // ── Persist order ─────────────────────────────────────────────────
         var order = new Order
         {
             CustomerId = customer.Id,
             SubTotal = SubTotal,
             ShippingCost = ShippingCost,
-            TotalAmount = SubTotal + ShippingCost,
+            TotalAmount = TotalAmount,
             Status = OrderStatus.Pending,
             PaymentMethod = "Cash on Delivery",
-            Notes = Input.Notes
-        };
-
-        // Add order items (snapshot prices)
-        foreach (var item in CartItems)
-        {
-            order.Items.Add(new OrderItem
+            Notes = Input.Notes?.Trim(),
+            CreatedAt = DateTime.UtcNow,
+            Items = CartItems.Select(c => new OrderItem
             {
-                ProductId = item.ProductId,
-                UnitPrice = item.Price,
-                Quantity = item.Quantity
-            });
-        }
-
+                ProductId = c.ProductId,
+                UnitPrice = c.Price,
+                Quantity = c.Quantity
+            }).ToList()
+        };
         _db.Orders.Add(order);
-
-        // Decrement stock
-        var productIds = CartItems.Select(c => c.ProductId).ToList();
-        var products = await _db.Products.Where(p => productIds.Contains(p.Id)).ToListAsync();
-        foreach (var p in products)
-        {
-            var cartItem = CartItems.FirstOrDefault(c => c.ProductId == p.Id);
-            if (cartItem is not null)
-                p.StockQuantity = Math.Max(0, p.StockQuantity - cartItem.Quantity);
-        }
-
         await _db.SaveChangesAsync();
 
-        // Clear cart
-        HttpContext.Session.Remove("cart");
+        // ── Clear cart ────────────────────────────────────────────────────
+        CartSessionHelper.ClearCart(HttpContext.Session);
 
         return RedirectToPage("/Checkout/Confirmation", new { orderId = order.Id });
     }
+}
 
-    // AJAX endpoint to get shipping cost when governorate changes
-    public async Task<IActionResult> OnGetShippingAsync(string governorate, decimal subtotal)
-    {
-        var rate = await _shipping.CalculateShippingAsync(governorate, subtotal);
-        return new JsonResult(new { rate });
-    }
+// ── Strongly-typed form input ─────────────────────────────────────────────
+public class CheckoutInput
+{
+    [Required(ErrorMessage = "Full name is required.")]
+    [MaxLength(100)]
+    [Display(Name = "Full Name")]
+    public string FullName { get; set; } = string.Empty;
 
-    private async Task LoadAsync()
-    {
-        var cartJson = HttpContext.Session.GetString("cart") ?? "{}";
-        var cart = JsonSerializer.Deserialize<Dictionary<string, int>>(cartJson) ?? new();
+    [Required(ErrorMessage = "WhatsApp number is required.")]
+    [MaxLength(20)]
+    [Phone(ErrorMessage = "Enter a valid phone number.")]
+    [Display(Name = "WhatsApp Number")]
+    public string WhatsApp { get; set; } = string.Empty;
 
-        if (cart.Any())
-        {
-            var ids = cart.Keys.Select(int.Parse).ToList();
-            var products = await _db.Products.AsNoTracking()
-                .Where(p => ids.Contains(p.Id) && p.IsActive)
-                .ToListAsync();
+    [Required(ErrorMessage = "Please select your governorate.")]
+    public string Governorate { get; set; } = string.Empty;
 
-            foreach (var p in products)
-            {
-                var qty = cart.TryGetValue(p.Id.ToString(), out var q) ? q : 1;
-                CartItems.Add(new CartSummaryItem
-                {
-                    ProductId = p.Id,
-                    Name = p.Name,
-                    Price = p.Price,
-                    Quantity = qty,
-                    ImagePath = p.ImagePath
-                });
-            }
+    [Required(ErrorMessage = "Delivery address is required.")]
+    [MaxLength(500)]
+    [Display(Name = "Delivery Address")]
+    public string Address { get; set; } = string.Empty;
 
-            SubTotal = CartItems.Sum(c => c.LineTotal);
-        }
+    [MaxLength(10)]
+    [Display(Name = "Postal Code")]
+    public string? PostalCode { get; set; }
 
-        ShippingRates = await _shipping.GetAllRatesAsync();
-    }
+    [MaxLength(500)]
+    public string? Notes { get; set; }
 }

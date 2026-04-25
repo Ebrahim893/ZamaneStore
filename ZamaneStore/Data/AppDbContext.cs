@@ -6,34 +6,100 @@ using ZamaneStore.Modules.Shipping.Models;
 
 namespace ZamaneStore.Data;
 
+/// <summary>
+/// Single EF Core DbContext for the entire ZamaneStore application.
+/// Schema is managed via db.Database.EnsureCreated() — no migrations.
+/// Seeding (shipping rates) is handled in OnModelCreating via HasData().
+/// </summary>
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
+    // ── DbSets ────────────────────────────────────────────────────────────
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<ShippingRate> ShippingRates => Set<ShippingRate>();
     public DbSet<AnalyticsLog> AnalyticsLogs => Set<AnalyticsLog>();
+    public DbSet<Category> Categories => Set<Category>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // ── Indexes for query performance ──────────────────────────────────
-        modelBuilder.Entity<AnalyticsLog>()
-            .HasIndex(a => a.Timestamp);          // fast date-range queries
+        base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<AnalyticsLog>()
-            .HasIndex(a => a.Path);               // fast funnel queries
+        // ── Product ───────────────────────────────────────────────────────
+        modelBuilder.Entity<Product>(e =>
+        {
+            // Fast active-product catalog queries
+            e.HasIndex(p => p.IsActive);
 
-        modelBuilder.Entity<ShippingRate>()
-            .HasIndex(s => s.Governorate)
-            .IsUnique();                          // one rate per governorate
+            // Fast name search / admin listing
+            e.HasIndex(p => p.Name);
 
-        modelBuilder.Entity<Product>()
-            .HasIndex(p => p.IsActive);           // fast catalog filtering
+            // Relationship: Product -> Category
+            e.HasOne(p => p.Category)
+             .WithMany(c => c.Products)
+             .HasForeignKey(p => p.CategoryId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
 
-        // ── Seed: Egyptian Governorates Shipping Rates ─────────────────────
+        // ── Category ───────────────────────────────────────────────────────
+        modelBuilder.Entity<Category>(e =>
+        {
+            e.HasIndex(c => c.Name).IsUnique();
+        });
+
+        // ── Order ─────────────────────────────────────────────────────────
+        modelBuilder.Entity<Order>(e =>
+        {
+            // Admin order listing sorted by date
+            e.HasIndex(o => o.CreatedAt);
+
+            // Filter orders by status (Pending, Confirmed, etc.)
+            e.HasIndex(o => o.Status);
+
+            // Relationship: Order → Customer
+            e.HasOne(o => o.Customer)
+             .WithMany(c => c.Orders)
+             .HasForeignKey(o => o.CustomerId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── OrderItem ─────────────────────────────────────────────────────
+        modelBuilder.Entity<OrderItem>(e =>
+        {
+            // Relationship: OrderItem → Order
+            e.HasOne(oi => oi.Order)
+             .WithMany(o => o.Items)
+             .HasForeignKey(oi => oi.OrderId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            // Relationship: OrderItem → Product
+            e.HasOne(oi => oi.Product)
+             .WithMany(p => p.OrderItems)
+             .HasForeignKey(oi => oi.ProductId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Ignore the computed LineTotal
+            e.Ignore(oi => oi.LineTotal);
+        });
+
+        // ── ShippingRate ──────────────────────────────────────────────────
+        modelBuilder.Entity<ShippingRate>(e =>
+        {
+            e.HasIndex(s => s.Governorate).IsUnique();
+        });
+
+        // ── AnalyticsLog ──────────────────────────────────────────────────
+        modelBuilder.Entity<AnalyticsLog>(e =>
+        {
+            e.HasIndex(a => a.Timestamp);
+            e.HasIndex(a => a.EventType);
+            e.HasIndex(a => a.Path);
+        });
+
+        // ── Seed Data: All 27 Egyptian Governorates ───────────────────────
         modelBuilder.Entity<ShippingRate>().HasData(
             new ShippingRate { Id = 1, Governorate = "Cairo", Rate = 35, FreeShippingAbove = 500 },
             new ShippingRate { Id = 2, Governorate = "Giza", Rate = 35, FreeShippingAbove = 500 },

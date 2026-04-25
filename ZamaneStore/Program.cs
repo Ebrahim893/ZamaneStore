@@ -6,25 +6,32 @@ using ZamaneStore.Modules.Shipping.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Services ───────────────────────────────────────────────────────────────
+// ════════════════════════════════════════════════════════════════════════════
+// SERVICE REGISTRATION
+// ════════════════════════════════════════════════════════════════════════════
 
+// ── Razor Pages ───────────────────────────────────────────────────────────
 builder.Services.AddRazorPages(options =>
 {
-    // Protect admin pages
-    // تم إيقاف الحماية مؤقتاً لتجنب خطأ الـ Authentication حتى يتم بناء صفحة تسجيل دخول
-    // options.Conventions.AuthorizeFolder("/Admin");
+    // Lock the entire /Admin folder behind authentication
+    options.Conventions.AuthorizeFolder("/Admin");
 });
 
-// SQLite — lightweight, zero-config, perfect for 512MB RAM
+// ── EF Core + SQLite ──────────────────────────────────────────────────────
+// SQLite saves ~80–150 MB RAM vs SQL Server (no separate DB process).
+// To switch DB: replace UseSqlite with UseSqlServer / UseNpgsql — one line.
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Default")
-        ?? "Data Source=zamane.db"));
+    options.UseSqlite(
+        builder.Configuration.GetConnectionString("Default")
+        ?? "Data Source=zamane.db",
+        sqlite => sqlite.CommandTimeout(30)));
 
-// Register application services
+// ── Application Services ──────────────────────────────────────────────────
 builder.Services.AddScoped<IShippingService, ShippingService>();
 builder.Services.AddScoped<IImageService, ImageService>();
 
-// In-memory session (for cart) — 20 min idle, no distributed cache needed
+// ── Session (In-Memory, no Redis needed) ─────────────────────────────────
+// Cart is stored in session as JSON. 20-minute idle timeout.
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
@@ -32,26 +39,53 @@ builder.Services.AddSession(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.Name = ".ZamaneStore.Session";
 });
 
-// Response compression — significant bandwidth saving
+// ── Authentication (simple cookie auth for admin) ─────────────────────────
+builder.Services.AddAuthentication("ZamaneAdminCookies")
+    .AddCookie("ZamaneAdminCookies", options =>
+    {
+        options.LoginPath = "/Admin/Login";
+        options.AccessDeniedPath = "/Admin/Login";
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.Cookie.Name = ".ZamaneStore.Admin";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+    });
+
+builder.Services.AddAuthorization();
+
+// ── Response Compression ──────────────────────────────────────────────────
 builder.Services.AddResponseCompression(opts =>
 {
     opts.EnableForHttps = true;
 });
 
+// ── Antiforgery ───────────────────────────────────────────────────────────
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = ".ZamaneStore.AF";
+    options.Cookie.SameSite = SameSiteMode.Strict;
+});
+
 var app = builder.Build();
 
-// ── Database: EnsureCreated ────────────────────────────────────────────────
-// Creates schema + runs HasData seeds on first launch.
-// No migrations needed — schema is always in sync with models.
+// ════════════════════════════════════════════════════════════════════════════
+// DATABASE INITIALIZATION — EnsureCreated (no migrations)
+// ════════════════════════════════════════════════════════════════════════════
+// Creates zamane.db + all tables + seeds shipping rates on first run.
+// Idempotent: safe to call on every startup — does nothing if DB exists.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();  // idempotent — safe to call on every startup
+    db.Database.EnsureCreated();
 }
 
-// ── Middleware Pipeline ────────────────────────────────────────────────────
+// ════════════════════════════════════════════════════════════════════════════
+// MIDDLEWARE PIPELINE
+// ════════════════════════════════════════════════════════════════════════════
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error");
@@ -60,19 +94,21 @@ if (!app.Environment.IsDevelopment())
 
 app.UseResponseCompression();
 app.UseHttpsRedirection();
+
+// Static files — 7-day browser cache header for all assets
 app.UseStaticFiles(new StaticFileOptions
 {
-    // Cache static files for 7 days to reduce server load
     OnPrepareResponse = ctx =>
     {
-        ctx.Context.Response.Headers.CacheControl = "public,max-age=604800";
+        ctx.Context.Response.Headers.CacheControl = "public,max-age=604800,immutable";
     }
 });
 
 app.UseRouting();
 app.UseSession();
 
-// ↓ Analytics must come AFTER routing so Request.Path is resolved
+// Analytics AFTER routing so Request.Path is fully resolved.
+// Must be BEFORE UseAuthentication so even unauthenticated hits are tracked.
 app.UseAnalytics();
 
 app.UseAuthentication();

@@ -1,5 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
+﻿using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
 using ZamaneStore.Modules.Catalog.Models;
@@ -11,42 +10,33 @@ public class IndexModel : PageModel
     private readonly AppDbContext _db;
     public IndexModel(AppDbContext db) => _db = db;
 
-    [BindProperty(SupportsGet = true)]
-    public string? Search { get; set; }
-
-    [BindProperty(SupportsGet = true)]
-    public string? Sort { get; set; }
-
-    [BindProperty(SupportsGet = true)]
-    public int Page { get; set; } = 1;
-
-    public const int PageSize = 12;
-
     public List<Product> Products { get; private set; } = new();
+    public string? SearchTerm { get; private set; }
     public int TotalCount { get; private set; }
-    public int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);
 
-    public async Task OnGetAsync()
+    public async Task OnGetAsync(string? q)
     {
+
+        SearchTerm = q?.Trim();
+
         var query = _db.Products
             .AsNoTracking()
             .Where(p => p.IsActive);
 
-        if (!string.IsNullOrWhiteSpace(Search))
-            query = query.Where(p => p.Name.Contains(Search) || (p.Description != null && p.Description.Contains(Search)));
-
-        query = Sort switch
+        if (!string.IsNullOrEmpty(SearchTerm))
         {
-            "price_asc" => query.OrderBy(p => p.Price),
-            "price_desc" => query.OrderByDescending(p => p.Price),
-            "name" => query.OrderBy(p => p.Name),
-            _ => query.OrderByDescending(p => p.CreatedAt)
-        };
+            // 1. حول كلمة البحث لسمول
+            var lowerSearch = SearchTerm.ToLower();
+
+            // 2. حول حقول البحث لسمول برضه
+            query = query.Where(p => p.Name.ToLower().Contains(lowerSearch)
+                                  || (p.Description != null && p.Description.ToLower().Contains(lowerSearch)));
+        }
 
         TotalCount = await query.CountAsync();
+
         Products = await query
-            .Skip((Page - 1) * PageSize)
-            .Take(PageSize)
+            .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
     }
 }

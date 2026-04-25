@@ -1,0 +1,96 @@
+﻿@page "{id:int}"
+@model ZamaneStore.Pages.Admin.Orders.PrintModel
+@{
+    Layout = null;
+
+    // حساب المجموع الفرعي (مجموع أسعار المنتجات فقط)
+    decimal subTotal = Model.Order.Items.Sum(i => i.LineTotal);
+    // حساب قيمة الشحن كفرق بين الإجمالي الكلي ومجموع المنتجات
+    decimal shippingFee = Model.Order.TotalAmount - subTotal;
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Invoice #@Model.Order.Id</title>
+    <link href="~/lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <style>
+        body {
+            background: #fff;
+            font-family: sans-serif;
+        }
+
+        .invoice-box {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 30px;
+            border: 1px solid #eee;
+        }
+
+        @@media print {
+            .no-print {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+    <div class="invoice-box">
+        <div class="d-flex justify-content-between mb-4 no-print">
+            <button onclick="window.history.back()" class="btn btn-secondary">Back</button>
+            <button onclick="window.print()" class="btn btn-primary">Print Now</button>
+        </div>
+
+        <h2 class="mb-4">Invoice #@Model.Order.Id</h2>
+        <div class="row mb-4">
+            <div class="col-6">
+                <strong>Customer Details:</strong><br />
+                @Model.Order.Customer.FullName<br />
+                <strong>Phone:</strong> @Model.Order.Customer.WhatsApp<br />
+                <strong>Governorate:</strong> @Model.Order.Customer.Governorate<br />
+                <strong>Address:</strong> @Model.Order.Customer.Address
+            </div>
+            <div class="col-6 text-end">
+                <strong>Date:</strong> @Model.Order.CreatedAt.ToString("dd MMM yyyy")<br />
+                <strong>Status:</strong> @Model.Order.Status
+            </div>
+        </div>
+
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th class="text-center">Qty</th>
+                    <th class="text-end">Price</th>
+                    <th class="text-end">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Order.Items)
+                {
+                    <tr>
+                        <td>@(item.Product?.Name ?? "N/A")</td>
+                        <td class="text-center">@item.Quantity</td>
+                        <td class="text-end">EGP @item.UnitPrice.ToString("N0")</td>
+                        <td class="text-end">EGP @item.LineTotal.ToString("N0")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3" class="text-end">Subtotal:</td>
+                    <td class="text-end">EGP @subTotal.ToString("N0")</td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="text-end">Shipping Fee:</td>
+                    <td class="text-end">EGP @shippingFee.ToString("N0")</td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="text-end"><strong>Grand Total:</strong></td>
+                    <td class="text-end fw-bold">EGP @Model.Order.TotalAmount.ToString("N0")</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</body>
+</html>

@@ -22,7 +22,8 @@ public class ConfirmationModel : PageModel
                 .ThenInclude(i => i.Product)
             .FirstOrDefaultAsync(o => o.Id == orderId);
 
-        if (order is null) return NotFound();
+        if (order is null)
+            return NotFound();
 
         Order = order;
         return Page();

@@ -1,0 +1,26 @@
+﻿@page
+@model ZamaneStore.Pages.CategoriesModel
+@{
+    ViewData["Title"] = "Categories";
+}
+
+<h2 class="my-4 text-center">All Categories</h2>
+
+<div class="row">
+    @foreach (var cat in Model.Categories)
+    {
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 shadow-sm">
+                @if (!string.IsNullOrEmpty(cat.ImagePath))
+                {
+                    <img src="@cat.ImagePath" class="card-img-top" alt="@cat.Name" style="height: 200px; object-fit: cover;">
+                }
+                <div class="card-body">
+                    <h5 class="card-title">@cat.Name</h5>
+                    <p class="card-text">@cat.Description</p>
+                    <a asp-page="/Products/Index" asp-route-categoryId="@cat.Id" class="btn btn-outline-primary">View Products</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>

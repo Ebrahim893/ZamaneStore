@@ -11,17 +11,14 @@ public class IndexModel : PageModel
     public IndexModel(AppDbContext db) => _db = db;
 
     public List<Product> FeaturedProducts { get; private set; } = new();
-    public int TotalProducts { get; private set; }
 
     public async Task OnGetAsync()
     {
         FeaturedProducts = await _db.Products
             .AsNoTracking()
-            .Where(p => p.IsActive)
+            .Where(p => p.IsActive && p.StockQuantity > 0)
             .OrderByDescending(p => p.CreatedAt)
             .Take(8)
             .ToListAsync();
-
-        TotalProducts = await _db.Products.CountAsync(p => p.IsActive);
     }
 }
