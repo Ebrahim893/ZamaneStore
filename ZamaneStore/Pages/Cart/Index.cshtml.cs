@@ -46,8 +46,12 @@ public class IndexModel : PageModel
             ImagePath = product.ImagePath
         });
 
-        // Use provided key or generate one
-        var idemKey = addToCartKey ?? Guid.NewGuid().ToString();
+        // FIX: Always generate a fresh GUID so every "Add to Cart" action
+        // is recorded as a new event, even from the same session/product.
+        // The old code reused the key passed from the form which could be
+        // the same across multiple clicks, causing the second click to be
+        // silently ignored by the idempotency check.
+        var idemKey = Guid.NewGuid().ToString();
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
 
         await _analytics.TrackEventAsync(new AnalyticsEvent

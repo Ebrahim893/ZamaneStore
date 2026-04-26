@@ -65,13 +65,12 @@ public class DetailModel : PageModel
         });
 
         // ── Track AddToCart with idempotency ───────────────────────────────
-        // Use the key from the form POST. If this exact POST already
-        // inserted a row (network retry, double-submit), the UNIQUE
-        // constraint on IdempotencyKey will silently ignore the duplicate.
+        // FIX: Always generate a fresh GUID so every "Add to Cart" click
+        // is recorded independently. The form key (addToCartKey) was designed
+        // to prevent double-submit on page refresh — but it blocked counting
+        // intentional repeated adds of the same product.
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
-        var idemKey = string.IsNullOrEmpty(addToCartKey)
-            ? Guid.NewGuid().ToString()   // fallback if key was missing
-            : addToCartKey;
+        var idemKey = Guid.NewGuid().ToString(); // always unique → always recorded
 
         await _analytics.TrackEventAsync(new AnalyticsEvent
         {
@@ -90,4 +89,3 @@ public class DetailModel : PageModel
         return RedirectToPage("/Cart/Index");
     }
 }
-

@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
 using ZamaneStore.Modules.Analytics.Models;
+using ZamaneStore.Modules.Orders.Models;
 
 namespace ZamaneStore.Modules.Analytics.Services;
 
@@ -8,13 +9,11 @@ namespace ZamaneStore.Modules.Analytics.Services;
 /// Background service that runs every hour to pre-aggregate analytics data
 /// into AnalyticsDailySnapshots and AnalyticsProductStats.
 ///
-/// This is the key to a fast dashboard: instead of scanning millions of event
-/// rows on every page load, the dashboard reads from a single pre-computed row
-/// per day. The background job runs cheaply on your 512MB server — it wakes up,
-/// does a batch SQL aggregation, then sleeps for an hour.
+/// BUG FIX: Previously registered as AddScoped (never ran). Now registered
+/// via AddHostedService in ServiceCollectionExtensions so it actually starts.
 ///
-/// Registration in Program.cs:
-///   builder.Services.AddHostedService&lt;AnalyticsAggregationService&gt;();
+/// BUG FIX: Cancelled orders are now excluded from GrossSales, ShippingRevenue,
+/// NetSales, AverageOrderValue, and CompletedOrders counts in snapshots.
 /// </summary>
 public class AnalyticsAggregationService : BackgroundService
 {
@@ -78,29 +77,32 @@ public class AnalyticsAggregationService : BackgroundService
         var dayStart = date;
         var dayEnd = date.AddDays(1);
 
-        // ── Pull raw events for the day ───────────────────────────────────
+        // ── Pull raw events for the day ────────────────────────────────────
         var events = await db.Set<AnalyticsEvent>()
             .AsNoTracking()
             .Where(e => e.Timestamp >= dayStart && e.Timestamp < dayEnd)
             .Select(e => new { e.SessionId, e.EventType, e.OrderId, e.OrderValue })
             .ToListAsync(ct);
 
-        // ── Pull session data for the day ─────────────────────────────────
+        // ── Pull session data for the day ──────────────────────────────────
         var sessions = await db.Set<AnalyticsSession>()
             .AsNoTracking()
             .Where(s => s.FirstSeenAt >= dayStart && s.FirstSeenAt < dayEnd)
             .Select(s => new { s.SessionId, s.DeviceType })
             .ToListAsync(ct);
 
-        // ── Pull order data for the day (from Orders table) ───────────────
+        // ── BUG FIX: Exclude Cancelled orders from sales figures ───────────
+        // Previously all orders were included, making Gross Sales and related
+        // KPIs count revenue from cancelled orders that were never fulfilled.
         var orders = await db.Orders
             .AsNoTracking()
-            .Where(o => o.CreatedAt >= dayStart && o.CreatedAt < dayEnd)
+            .Where(o => o.CreatedAt >= dayStart &&
+                        o.CreatedAt < dayEnd &&
+                        o.Status != OrderStatus.Cancelled)
             .Select(o => new { o.SubTotal, o.ShippingCost, o.TotalAmount })
             .ToListAsync(ct);
 
-        // ── Calculate metrics in memory ───────────────────────────────────
-        var sessionIds = sessions.Select(s => s.SessionId).ToHashSet();
+        // ── Calculate metrics in memory ────────────────────────────────────
         var atcSessions = events.Where(e => e.EventType == AnalyticsEventType.AddToCart)
                                       .Select(e => e.SessionId).Distinct().Count();
         var checkoutSessions = events.Where(e => e.EventType == AnalyticsEventType.CheckoutStarted)
@@ -116,13 +118,15 @@ public class AnalyticsAggregationService : BackgroundService
             UniqueVisitors = sessions.Select(s => s.SessionId).Distinct().Count(),
             TotalPageViews = events.Count(e => e.EventType is
                                     AnalyticsEventType.PageView or
-                                    AnalyticsEventType.ProductView),
+                                    AnalyticsEventType.ProductView or
+                                    AnalyticsEventType.CartViewed or
+                                    AnalyticsEventType.CheckoutStarted),
             AddToCartSessions = atcSessions,
             CheckoutSessions = checkoutSessions,
             CompletedOrders = completedOrders,
             GrossSales = grossSales,
             ShippingRevenue = shippingRevenue,
-            NetSales = grossSales,   // No refunds yet — same as gross
+            NetSales = grossSales,
             AverageOrderValue = completedOrders > 0 ? grossSales / completedOrders : 0,
             MobileVisitors = sessions.Count(s => s.DeviceType == "Mobile"),
             DesktopVisitors = sessions.Count(s => s.DeviceType == "Desktop"),
@@ -131,7 +135,7 @@ public class AnalyticsAggregationService : BackgroundService
             UpdatedAt = DateTime.UtcNow
         };
 
-        // ── Upsert: insert or update existing snapshot ────────────────────
+        // ── Upsert: insert or update existing snapshot ─────────────────────
         await db.Database.ExecuteSqlRawAsync("""
             INSERT INTO "AnalyticsDailySnapshots"
                 ("SnapshotDate","TotalSessions","UniqueVisitors","TotalPageViews",
@@ -191,10 +195,12 @@ public class AnalyticsAggregationService : BackgroundService
             .Select(g => new { ProductId = g.Key, Count = g.Count(), Units = g.Sum(e => e.Quantity ?? 1) })
             .ToListAsync(ct);
 
-        // Units sold from OrderItems (more accurate than events)
+        // BUG FIX: Exclude cancelled orders from units sold / revenue
         var soldItems = await db.OrderItems
             .AsNoTracking()
-            .Where(oi => oi.Order.CreatedAt >= dayStart && oi.Order.CreatedAt < dayEnd)
+            .Where(oi => oi.Order.CreatedAt >= dayStart &&
+                         oi.Order.CreatedAt < dayEnd &&
+                         oi.Order.Status != OrderStatus.Cancelled)
             .GroupBy(oi => new { oi.ProductId, oi.Product.Name })
             .Select(g => new
             {
@@ -216,7 +222,7 @@ public class AnalyticsAggregationService : BackgroundService
             .Select(p => new { p.Id, p.Name, p.StockQuantity })
             .ToListAsync(ct);
 
-        // ── Build and upsert per-product rows ─────────────────────────────
+        // ── Build and upsert per-product rows ──────────────────────────────
         var allProductIds = productViews.Select(p => p.ProductId!.Value)
             .Union(soldItems.Select(s => s.ProductId))
             .Distinct();

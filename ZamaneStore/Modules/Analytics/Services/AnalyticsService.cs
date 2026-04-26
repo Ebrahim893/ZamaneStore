@@ -99,35 +99,48 @@ public class AnalyticsService : IAnalyticsService
     // ─────────────────────────────────────────────────────────────────────
     public async Task TrackEventAsync(AnalyticsEvent evt)
     {
-        // SQLite: INSERT OR IGNORE respects the UNIQUE constraint on IdempotencyKey.
-        // This is the hard guarantee — even if the app layer sends a duplicate,
-        // the database will reject it silently.
         try
         {
+            // ── FIX: Ensure the session row exists BEFORE inserting the event ──
+            // AddToCart and other POST-based events are NOT tracked by the middleware
+            // (which only handles GET requests). This means when a user clicks
+            // "Add to Cart", the session may not exist in the DB yet — which causes
+            // the FOREIGN KEY constraint error on AnalyticsEvents.SessionId.
+            // Solution: upsert the session using raw SQL (INSERT OR IGNORE) so it's
+            // guaranteed to exist before the event insert runs.
+            var now = DateTime.UtcNow;
             await _db.Database.ExecuteSqlRawAsync("""
-                INSERT OR IGNORE INTO "AnalyticsEvents"
-                    ("IdempotencyKey","SessionId","EventType","Path","PageName",
-                     "Timestamp","ProductId","ProductName","Quantity","OrderId","OrderValue")
-                VALUES
-                    ({0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10})
+                INSERT OR IGNORE INTO "AnalyticsSessions"
+                    ("SessionId","FirstSeenAt","LastSeenAt","IpAddress","UserAgent",
+                     "DeviceType","Browser","Country","City","Referrer","ReferrerDomain",
+                     "UtmSource","UtmMedium","UtmCampaign")
+                VALUES ({0},{1},{2},'','','Desktop','Unknown',NULL,NULL,NULL,NULL,NULL,NULL,NULL)
                 """,
-                evt.IdempotencyKey,
                 evt.SessionId,
-                evt.EventType,
-                evt.Path,
-                (object?)evt.PageName ?? DBNull.Value,
-                evt.Timestamp.ToString("o"),
-                (object?)evt.ProductId ?? DBNull.Value,
-                (object?)evt.ProductName ?? DBNull.Value,
-                (object?)evt.Quantity ?? DBNull.Value,
-                (object?)evt.OrderId ?? DBNull.Value,
-                (object?)evt.OrderValue ?? DBNull.Value
+                now.ToString("o"),
+                now.ToString("o")
             );
+
+            // ── Check idempotency ─────────────────────────────────────────────
+            var exists = await _db.AnalyticsEvents
+                .AnyAsync(e => e.IdempotencyKey == evt.IdempotencyKey);
+
+            if (exists)
+            {
+                _logger.LogInformation("Event with key {Key} already exists, skipping.", evt.IdempotencyKey);
+                return;
+            }
+
+            // ── Insert the event ──────────────────────────────────────────────
+            await _db.AnalyticsEvents.AddAsync(evt);
+            await _db.SaveChangesAsync();
+
+            _logger.LogInformation("Event {Type} tracked successfully.", evt.EventType);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to track event {Type} for session {Session}",
-                evt.EventType, evt.SessionId);
+            _logger.LogError(ex, "FAILED to track event {Type}. Error: {Message}", evt.EventType, ex.Message);
+            // لا نقوم بـ throw عشان فشل الـ analytics لا يوقف العملية الأساسية (AddToCart مثلاً)
         }
     }
 

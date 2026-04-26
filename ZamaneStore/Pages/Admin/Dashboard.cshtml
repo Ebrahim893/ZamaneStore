@@ -43,9 +43,7 @@
                 <div class="fw-bold" style="font-size:1.5rem;color:#16a34a">
                     EGP @Model.NetSales.ToString("N0")
                 </div>
-                <div class="text-muted" style="font-size:.75rem">
-                    After refunds & discounts
-                </div>
+                <div class="text-muted" style="font-size:.75rem">After refunds &amp; discounts</div>
             </div>
         </div>
     </div>
@@ -57,8 +55,7 @@
                     @Model.TotalOrders.ToString("N0")
                 </div>
                 <div class="text-muted" style="font-size:.75rem">
-                    <span class="badge"
-                          style="background:#fef3c7;color:#92400e;font-size:.7rem">
+                    <span class="badge" style="background:#fef3c7;color:#92400e;font-size:.7rem">
                         @Model.PendingOrders pending
                     </span>
                 </div>
@@ -111,29 +108,24 @@
 
 @* ── Conversion Funnel + Device Breakdown ─────────────────────────────── *@
 <div class="row g-3 mb-4">
-
     @* Funnel *@
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm rounded-3 h-100">
             <div class="card-body p-4">
                 <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
                     <i class="bi bi-funnel me-2 text-accent"></i>Conversion Funnel
-                    <span class="text-muted fw-normal" style="font-size:.8rem">
-                        — unique sessions at each step
-                    </span>
+                    <span class="text-muted fw-normal" style="font-size:.8rem">— unique sessions at each step</span>
                 </h5>
-
                 @{
                     var funnelSteps = new[]
                     {
-                                ("Sessions",           Model.FunnelSessions,          "primary",  "bi-people",       "100%",                              "—"),
-                                ("Added to Cart",      Model.FunnelAddToCart,         "success",  "bi-cart-plus",    $"{Model.RateAtcFromSessions}%",      $"{Model.RateAtcFromSessions}% from sessions"),
-                                ("Reached Checkout",   Model.FunnelCheckoutStarted,   "warning",  "bi-bag",          $"{Model.RateCheckoutFromAtc}%",      $"{Model.RateCheckoutFromAtc}% from cart"),
-                                ("Completed Purchase", Model.FunnelCheckoutCompleted, "danger",   "bi-check-circle", $"{Model.RateCompletedFromCheckout}%", $"{Model.RateCompletedFromCheckout}% from checkout"),
+                                ("Sessions",           Model.FunnelSessions,          "primary", "bi-people",       "100%",                              "—"),
+                                ("Added to Cart",      Model.FunnelAddToCart,         "success", "bi-cart-plus",    $"{Model.RateAtcFromSessions}%",      $"{Model.RateAtcFromSessions}% from sessions"),
+                                ("Reached Checkout",   Model.FunnelCheckoutStarted,   "warning", "bi-bag",          $"{Model.RateCheckoutFromAtc}%",      $"{Model.RateCheckoutFromAtc}% from cart"),
+                                ("Completed Purchase", Model.FunnelCheckoutCompleted, "danger",  "bi-check-circle", $"{Model.RateCompletedFromCheckout}%", $"{Model.RateCompletedFromCheckout}% from checkout"),
                                 };
                     var maxVal = (double)(Model.FunnelSessions > 0 ? Model.FunnelSessions : 1);
                 }
-
                 @foreach (var (label, count, color, icon, pct, tooltip) in funnelSteps)
                 {
                     var barWidth = $"{Math.Min(count / maxVal * 100, 100):F0}%";
@@ -169,9 +161,9 @@
                     if (totalDev == 0) totalDev = 1;
                     var devices = new[]
                     {
-                                ("Mobile",  Model.MobileVisitors,  "bi-phone",         "#e94560"),
-                                ("Desktop", Model.DesktopVisitors, "bi-pc-display",    "#3b82f6"),
-                                ("Tablet",  Model.TabletVisitors,  "bi-tablet",        "#f59e0b"),
+                                ("Mobile",  Model.MobileVisitors,  "bi-phone",      "#e94560"),
+                                ("Desktop", Model.DesktopVisitors, "bi-pc-display", "#3b82f6"),
+                                ("Tablet",  Model.TabletVisitors,  "bi-tablet",     "#f59e0b"),
                                 };
                 }
                 @foreach (var (name, count, icon, clr) in devices)
@@ -201,6 +193,85 @@
                     <div class="d-flex justify-content-between mb-2 small">
                         <span><i class="bi bi-link-45deg me-1 text-muted"></i>@domain</span>
                         <span class="fw-semibold">@sessions sessions</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ── Audience Geography ── NEW ─────────────────────────────────────────── *@
+<div class="row g-3 mb-4">
+    @* Countries *@
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
+                    <i class="bi bi-globe2 me-2 text-accent"></i>Top Countries
+                </h5>
+                @if (!Model.TopCountries.Any())
+                {
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-globe2 fs-2 d-block mb-2 opacity-25"></i>
+                        <p class="small mb-0">No geo data yet — visitors will appear here once ip-api.com resolves their IPs.</p>
+                    </div>
+                }
+                @{
+                    var maxCountry = Model.TopCountries.FirstOrDefault()?.Sessions ?? 1;
+                }
+                @foreach (var row in Model.TopCountries)
+                {
+                    var barW = $"{(double)row.Sessions / maxCountry * 100:F0}%";
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold small">@row.Name</span>
+                            <span class="text-muted small">@row.Sessions.ToString("N0") <span class="text-secondary">(@row.Pct%)</span></span>
+                        </div>
+                        <div class="progress rounded-pill" style="height:7px">
+                            <div class="progress-bar rounded-pill"
+                                 style="width:@barW;background:var(--zs-primary)"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* Cities *@
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
+                    <i class="bi bi-building me-2 text-accent"></i>Top Cities
+                </h5>
+                @if (!Model.TopCities.Any())
+                {
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-building fs-2 d-block mb-2 opacity-25"></i>
+                        <p class="small mb-0">City data will appear once geo lookup runs.</p>
+                    </div>
+                }
+                @{
+                    var maxCity = Model.TopCities.FirstOrDefault()?.Sessions ?? 1;
+                }
+                @foreach (var row in Model.TopCities)
+                {
+                    var barW = $"{(double)row.Sessions / maxCity * 100:F0}%";
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold small">
+                                @row.Name
+                                @if (!string.IsNullOrEmpty(row.Country))
+                                {
+                                    <span class="text-muted fw-normal">, @row.Country</span>
+                                }
+                            </span>
+                            <span class="text-muted small">@row.Sessions.ToString("N0") <span class="text-secondary">(@row.Pct%)</span></span>
+                        </div>
+                        <div class="progress rounded-pill" style="height:7px">
+                            <div class="progress-bar rounded-pill"
+                                 style="width:@barW;background:#3b82f6"></div>
+                        </div>
                     </div>
                 }
             </div>
@@ -240,9 +311,7 @@
                         <td class="text-center">@p.UnitsSold.ToString("N0")</td>
                         <td class="text-end fw-semibold">EGP @p.Revenue.ToString("N0")</td>
                         <td class="text-center">
-                            <span class="fw-bold" style="color:@strColor">
-                                @p.SellThroughPct
-                            </span>
+                            <span class="fw-bold" style="color:@strColor">@p.SellThroughPct</span>
                         </td>
                     </tr>
                 }
@@ -283,8 +352,7 @@
                         {
                             <tr>
                                 <td class="ps-4 text-muted">@rank++</td>
-                                <td class="fw-semibold" style="max-width:180px;
-                                         overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                                <td class="fw-semibold" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
                                     @name
                                 </td>
                                 <td class="text-end pe-4">@views.ToString("N0")</td>
@@ -333,9 +401,7 @@
                                 <td class="ps-4 fw-semibold">#@o.Id</td>
                                 <td>
                                     @o.Customer.FullName
-                                    <div class="text-muted" style="font-size:.75rem">
-                                        @o.CreatedAt.ToString("dd MMM")
-                                    </div>
+                                    <div class="text-muted" style="font-size:.75rem">@o.CreatedAt.ToString("dd MMM")</div>
                                 </td>
                                 <td class="text-end fw-semibold">EGP @o.TotalAmount.ToString("N0")</td>
                                 <td class="text-center pe-4">

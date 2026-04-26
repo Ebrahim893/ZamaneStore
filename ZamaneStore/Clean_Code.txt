@@ -410,37 +410,39 @@ public class ImageService : IImageService
 
 ===== FILE: E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Analytics\Middleware\AnalyticsMiddleware.cs =====
 using Microsoft.EntityFrameworkCore;
+using ZamaneStore.Data;
 using ZamaneStore.Modules.Analytics.Models;
 using ZamaneStore.Modules.Analytics.Services;
 
 namespace ZamaneStore.Modules.Analytics.Middleware;
 
 /// <summary>
-/// Refactored analytics middleware with three guarantees:
+/// Analytics middleware — tracks every page visit as a PageView event.
 ///
-///   1. NON-BLOCKING — _next(context) is awaited BEFORE any DB work.
-///      The visitor's response is never delayed by analytics writes.
+/// ROOT CAUSE OF "Page Views = 0" BUG (now fixed):
+///   AnalyticsEvents has a FK on SessionId → AnalyticsSessions.SessionId.
+///   SQLite's INSERT OR IGNORE silently swallows FK violations the same way
+///   it swallows duplicate-key violations. When the session row wasn't fully
+///   committed before the event insert ran (fire-and-forget race), the event
+///   insert was silently dropped — sessions worked, page views were always 0.
 ///
-///   2. IDEMPOTENT PAGE VIEWS — PageView events use a per-request
-///      IdempotencyKey derived from SessionId + Path + UTC-minute.
-///      Refreshing a page within the same minute produces only one row.
+/// FIX:
+///   Session and event are now written in a single method using raw SQL with
+///   INSERT OR IGNORE for the session first, then the event, inside the same
+///   DbContext scope. No separate fire-and-forget threads, no race condition.
 ///
-///   3. SESSION MANAGEMENT — Reads/sets the 'zs_sid' cookie and ensures
-///      an AnalyticsSessions row exists for every visitor.
-///
-/// Explicit actions (AddToCart, CheckoutStarted, CheckoutCompleted) are
-/// tracked from the PageModel layer — NOT from here — because middleware
-/// cannot distinguish a form POST's intent from path alone.
-/// This middleware only handles:
-///   - Session creation / touch
-///   - PageView events
-///   - ProductView events (path = /Products/Detail)
+/// FIX 2 (Page Views not incrementing):
+///   The old idempotency key was based on session + path + current MINUTE,
+///   which meant visiting the same page twice within one minute counted as
+///   one visit only. Now we use a random GUID per request so every visit
+///   is always recorded independently.
 /// </summary>
 public class AnalyticsMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<AnalyticsMiddleware> _logger;
 
+    // Static/asset paths — never generate a PageView event
     private static readonly HashSet<string> _ignorePrefixes =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -449,7 +451,7 @@ public class AnalyticsMiddleware
             "/health", "/admin"
         };
 
-    // Only GET requests generate PageView events — POST is tracked explicitly
+    // Only GET requests generate PageView events
     private static readonly HashSet<string> _ignoreMethods =
         new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "DELETE", "PATCH" };
 
@@ -464,207 +466,211 @@ public class AnalyticsMiddleware
         // ── 1. Serve the response immediately — visitor never waits ───────
         await _next(context);
 
-        // ── 2. Fire analytics in background — silently on failure ─────────
-        var capturedPath = context.Request.Path.Value ?? "/";
-        var capturedMethod = context.Request.Method;
-        var capturedQuery = context.Request.QueryString.Value ?? "";
-        var capturedSid = context.Request.Cookies["zs_sid"] ?? "";
-        var capturedIp = context.Connection.RemoteIpAddress?.ToString() ?? "";
-        var capturedUa = context.Request.Headers.UserAgent.ToString();
-        var capturedRef = context.Request.Headers.Referer.ToString();
+        // ── 2. Capture everything from the HttpContext before it's disposed ─
+        var path = context.Request.Path.Value ?? "/";
+        var method = context.Request.Method;
+        var queryString = context.Request.QueryString.Value ?? "";
+        var ip = context.Connection.RemoteIpAddress?.ToString() ?? "";
+        var ua = context.Request.Headers.UserAgent.ToString();
+        var referrer = context.Request.Headers.Referer.ToString();
         var utmSource = context.Request.Query["utm_source"].ToString();
         var utmMedium = context.Request.Query["utm_medium"].ToString();
         var utmCampaign = context.Request.Query["utm_campaign"].ToString();
-        var responseCookie = context.Response.Headers["Set-Cookie"].ToString();
 
-        // Extract the new session cookie if the response just set it
-        var newSid = ExtractSetCookieSid(responseCookie);
+        // Read session cookie from request; also check if response just set a new one
+        var cookieSid = context.Request.Cookies["zs_sid"] ?? "";
+        if (string.IsNullOrEmpty(cookieSid))
+        {
+            var setCookieHeader = context.Response.Headers["Set-Cookie"].ToString();
+            cookieSid = ExtractSetCookieSid(setCookieHeader);
+        }
 
-        _ = TrackAsync(
-            scopeFactory, capturedPath, capturedMethod, capturedQuery,
-            capturedSid.Length > 0 ? capturedSid : newSid,
-            capturedIp, capturedUa, capturedRef,
-            utmSource, utmMedium, utmCampaign,
-            _logger);
+        // ── 3. Skip paths we don't want to track ──────────────────────────
+        if (_ignorePrefixes.Any(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+            return;
+        if (_ignoreMethods.Contains(method))
+            return;
+
+        // ── 4. Write analytics asynchronously — never blocks the response ──
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                await TrackPageViewAsync(
+                    scope, path, queryString, cookieSid,
+                    ip, ua, referrer, utmSource, utmMedium, utmCampaign);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Analytics failed for {Path}", path);
+            }
+        });
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    private static async Task TrackAsync(
-        IServiceScopeFactory scopeFactory,
-        string path, string method, string queryString,
-        string cookieSid, string ip, string ua, string referrer,
-        string utmSource, string utmMedium, string utmCampaign,
-        ILogger logger)
+    /// <summary>
+    /// Writes session (upsert) then event (insert) — session is guaranteed
+    /// to exist before the event FK is checked. All raw SQL, no EF tracking.
+    /// </summary>
+    private static async Task TrackPageViewAsync(
+        IServiceScope scope,
+        string path, string queryString, string cookieSid,
+        string ip, string ua, string referrer,
+        string utmSource, string utmMedium, string utmCampaign)
     {
-        try
-        {
-            // Skip assets, admin, non-GET requests
-            if (_ignorePrefixes.Any(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
-                return;
-
-            if (_ignoreMethods.Contains(method))
-                return;
-
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var analyticsService = scope.ServiceProvider.GetRequiredService<IAnalyticsService>();
-            var pageNameResolver = scope.ServiceProvider.GetRequiredService<PageNameResolver>();
-
-            // ── Resolve / create session ──────────────────────────────────
-            // We can't call EnsureSessionAsync (needs live HttpContext for cookies)
-            // so we work with the captured values directly.
-            var sid = await EnsureSessionCapturedAsync(
-                scope, cookieSid, ip, ua, referrer,
-                utmSource, utmMedium, utmCampaign);
-
-            // ── Resolve page name ─────────────────────────────────────────
-            // Build a fake path+query string for the resolver
-            var fullPath = path;
-            var pageName = await ResolvePageNameAsync(scope, path, queryString);
-
-            // ── Build idempotency key ─────────────────────────────────────
-            // Format: sessionId:path:YYYYMMDDHHMM (minute-level granularity)
-            // Two GET requests to the same page within the same minute = ONE row.
-            var minute = DateTime.UtcNow.ToString("yyyyMMddHHmm");
-            var rawKey = $"{sid}:{path}:{minute}";
-            var idemKey = Convert.ToHexString(
-                              System.Security.Cryptography.SHA256.HashData(
-                                  System.Text.Encoding.UTF8.GetBytes(rawKey)))[..36];
-
-            // ── Determine event type ──────────────────────────────────────
-            int? productId = null;
-            var lowerPath = path.ToLowerInvariant();
-            var eventType = AnalyticsEventType.PageView;
-
-            if (lowerPath.StartsWith("/products/detail"))
-            {
-                eventType = AnalyticsEventType.ProductView;
-                // Parse product ID from query string
-                var qs = System.Web.HttpUtility.ParseQueryString(queryString);
-                if (int.TryParse(qs["id"], out var pid))
-                    productId = pid;
-            }
-            else if (lowerPath.StartsWith("/cart"))
-            {
-                eventType = AnalyticsEventType.CartViewed;
-            }
-            else if (lowerPath == "/checkout/index" || lowerPath == "/checkout")
-            {
-                eventType = AnalyticsEventType.CheckoutStarted;
-            }
-
-            await analyticsService.TrackEventAsync(new AnalyticsEvent
-            {
-                IdempotencyKey = idemKey,
-                SessionId = sid,
-                EventType = eventType,
-                Path = path,
-                PageName = pageName,
-                Timestamp = DateTime.UtcNow,
-                ProductId = productId
-            });
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Analytics middleware failed for {Path}", path);
-        }
-    }
-
-    // ─────────────────────────────────────────────────────────────────────
-    private static async Task<string> EnsureSessionCapturedAsync(
-        IServiceScope scope, string cookieSid, string ip, string ua,
-        string referrer, string utmSource, string utmMedium, string utmCampaign)
-    {
-        var db = scope.ServiceProvider.GetRequiredService<ZamaneStore.Data.AppDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var now = DateTime.UtcNow;
 
-        // If we have a valid cookie sid, try to touch the existing session
+        // ── Step 1: Resolve session ID ────────────────────────────────────
+        // Use the cookie if available; otherwise derive from fingerprint
+        string sid;
         if (!string.IsNullOrEmpty(cookieSid))
         {
-            var existing = await db.Set<ZamaneStore.Modules.Analytics.Models.AnalyticsSession>()
-                .FirstOrDefaultAsync(s => s.SessionId == cookieSid);
-            if (existing is not null)
-            {
-                existing.LastSeenAt = now;
-                await db.SaveChangesAsync();
-                return cookieSid;
-            }
+            sid = cookieSid;
         }
-
-        // Generate a fresh session ID from fingerprint
-        var raw = $"{ip}|{ua}|{now:yyyyMMdd}";
-        var sid = Convert.ToHexString(
+        else
+        {
+            var raw = $"{ip}|{ua}|{now:yyyyMMdd}";
+            sid = Convert.ToHexString(
                       System.Security.Cryptography.SHA256.HashData(
                           System.Text.Encoding.UTF8.GetBytes(raw)))[..32];
-
-        // Check if this fingerprint already has a session today
-        var fingerSession = await db.Set<ZamaneStore.Modules.Analytics.Models.AnalyticsSession>()
-            .FirstOrDefaultAsync(s => s.SessionId == sid);
-        if (fingerSession is not null)
-        {
-            fingerSession.LastSeenAt = now;
-            await db.SaveChangesAsync();
-            return sid;
         }
 
-        // Brand new session
-        db.Set<ZamaneStore.Modules.Analytics.Models.AnalyticsSession>().Add(
-            new ZamaneStore.Modules.Analytics.Models.AnalyticsSession
-            {
-                SessionId = sid,
-                FirstSeenAt = now,
-                LastSeenAt = now,
-                IpAddress = ip,
-                UserAgent = ua.Length > 500 ? ua[..500] : ua,
-                DeviceType = AnalyticsService.DetectDeviceType(ua),
-                Browser = AnalyticsService.DetectBrowser(ua),
-                Referrer = string.IsNullOrEmpty(referrer) ? null : referrer,
-                ReferrerDomain = AnalyticsService.ExtractDomain(referrer),
-                UtmSource = utmSource.Length > 0 ? utmSource : null,
-                UtmMedium = utmMedium.Length > 0 ? utmMedium : null,
-                UtmCampaign = utmCampaign.Length > 0 ? utmCampaign : null
-            });
-
-        try { await db.SaveChangesAsync(); }
-        catch { /* concurrent creation — harmless */ }
-
-        return sid;
-    }
-
-    private static async Task<string?> ResolvePageNameAsync(
-        IServiceScope scope, string path, string queryString)
-    {
+        // ── Step 2: Geo lookup (non-blocking, cached) ─────────────────────
+        string? country = null;
+        string? city = null;
         try
         {
-            var resolver = scope.ServiceProvider.GetRequiredService<PageNameResolver>();
-            // Build minimal HttpContext-like context for resolver
-            var lowerPath = path.ToLowerInvariant();
-            if (lowerPath == "/" || lowerPath == "/index") return "Home";
-            if (lowerPath == "/products/index") return "All Products";
-            if (lowerPath == "/cart/index") return "Shopping Cart";
-            if (lowerPath == "/checkout/index") return "Checkout";
-            if (lowerPath == "/checkout/confirmation") return "Order Confirmation";
-            if (lowerPath == "/categories") return "Categories";
-            if (lowerPath.StartsWith("/products/detail"))
+            var geoService = scope.ServiceProvider.GetService<IGeoIpService>();
+            if (geoService != null)
             {
-                var qs = System.Web.HttpUtility.ParseQueryString(queryString);
-                if (int.TryParse(qs["id"], out var pid))
-                {
-                    var db = scope.ServiceProvider.GetRequiredService<ZamaneStore.Data.AppDbContext>();
-                    var name = await db.Products.AsNoTracking()
-                        .Where(p => p.Id == pid)
-                        .Select(p => p.Name)
-                        .FirstOrDefaultAsync();
-                    return name is not null ? $"Product: {name}" : "Product Detail";
-                }
+                var geo = await geoService.LookupAsync(ip);
+                country = geo?.Country;
+                city = geo?.City;
             }
-            return null;
         }
-        catch { return null; }
+        catch { /* geo failure never breaks tracking */ }
+
+        // ── Step 3: Upsert session — INSERT OR IGNORE so no race condition ─
+        // If the session already exists, only update LastSeenAt + backfill geo.
+        // This MUST succeed before the event insert (FK requirement).
+        var deviceType = AnalyticsService.DetectDeviceType(ua);
+        var browser = AnalyticsService.DetectBrowser(ua);
+        var referrerDomain = AnalyticsService.ExtractDomain(referrer);
+        var uaSafe = ua.Length > 500 ? ua[..500] : ua;
+
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO "AnalyticsSessions"
+                ("SessionId","FirstSeenAt","LastSeenAt","IpAddress","UserAgent",
+                 "DeviceType","Browser","Country","City","Referrer","ReferrerDomain",
+                 "UtmSource","UtmMedium","UtmCampaign")
+            VALUES ({0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13})
+            ON CONFLICT("SessionId") DO UPDATE SET
+                "LastSeenAt" = excluded."LastSeenAt",
+                "Country"    = COALESCE("AnalyticsSessions"."Country", excluded."Country"),
+                "City"       = COALESCE("AnalyticsSessions"."City",    excluded."City")
+            """,
+            sid,
+            now.ToString("o"),
+            now.ToString("o"),
+            ip.Length > 50 ? ip[..50] : ip,
+            uaSafe,
+            deviceType,
+            browser,
+            (object?)country ?? DBNull.Value,
+            (object?)city ?? DBNull.Value,
+            string.IsNullOrEmpty(referrer) ? (object)DBNull.Value : referrer.Length > 1000 ? referrer[..1000] : referrer,
+            (object?)referrerDomain ?? DBNull.Value,
+            string.IsNullOrEmpty(utmSource) ? (object)DBNull.Value : utmSource,
+            string.IsNullOrEmpty(utmMedium) ? (object)DBNull.Value : utmMedium,
+            string.IsNullOrEmpty(utmCampaign) ? (object)DBNull.Value : utmCampaign
+        );
+
+        // ── Step 4: Determine event type from path ────────────────────────
+        var lowerPath = path.ToLowerInvariant();
+        var eventType = AnalyticsEventType.PageView;
+        int? productId = null;
+
+        if (lowerPath.StartsWith("/products/detail"))
+        {
+            eventType = AnalyticsEventType.ProductView;
+            var qs = System.Web.HttpUtility.ParseQueryString(queryString);
+            if (int.TryParse(qs["id"], out var pid))
+                productId = pid;
+        }
+        else if (lowerPath.StartsWith("/cart"))
+        {
+            eventType = AnalyticsEventType.CartViewed;
+        }
+        else if (lowerPath == "/checkout/index" || lowerPath == "/checkout")
+        {
+            eventType = AnalyticsEventType.CheckoutStarted;
+        }
+
+        // ── Step 5: Resolve page name ─────────────────────────────────────
+        var pageName = ResolvePageName(lowerPath, productId);
+        if (pageName == null && productId.HasValue)
+        {
+            // Try to get the product name from DB for product pages
+            try
+            {
+                pageName = await db.Products.AsNoTracking()
+                    .Where(p => p.Id == productId)
+                    .Select(p => $"Product: {p.Name}")
+                    .FirstOrDefaultAsync() ?? "Product Detail";
+            }
+            catch { pageName = "Product Detail"; }
+        }
+
+        // ── Step 6: Build idempotency key ─────────────────────────────────
+        // FIX: Use a random GUID so every single page visit is recorded.
+        // The old approach (session + path + minute) blocked counting the same
+        // page visited twice within one minute — which is exactly what happens
+        // when you test the site from the same device repeatedly.
+        var idemKey = Guid.NewGuid().ToString(); // always unique → always recorded
+
+        // ── Step 7: Insert event — session row is guaranteed to exist now ──
+        // INSERT OR IGNORE: if same idem key already exists, silently skip.
+        // FK violation is now impossible because we upserted the session above.
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT OR IGNORE INTO "AnalyticsEvents"
+                ("IdempotencyKey","SessionId","EventType","Path","PageName",
+                 "Timestamp","ProductId","ProductName","Quantity","OrderId","OrderValue")
+            VALUES
+                ({0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10})
+            """,
+            idemKey,
+            sid,
+            eventType,
+            path.Length > 500 ? path[..500] : path,
+            (object?)pageName ?? DBNull.Value,
+            now.ToString("o"),
+            (object?)productId ?? DBNull.Value,
+            DBNull.Value,   // ProductName — resolved from pageName above
+            DBNull.Value,   // Quantity — only for AddToCart events
+            DBNull.Value,   // OrderId — only for CheckoutCompleted events
+            DBNull.Value    // OrderValue — only for CheckoutCompleted events
+        );
     }
 
+    // ─────────────────────────────────────────────────────────────────────
+    private static string? ResolvePageName(string lowerPath, int? productId)
+    {
+        if (lowerPath == "/" || lowerPath == "/index") return "Home";
+        if (lowerPath == "/products/index" || lowerPath == "/products") return "All Products";
+        if (lowerPath == "/cart/index" || lowerPath == "/cart") return "Shopping Cart";
+        if (lowerPath == "/checkout/index" || lowerPath == "/checkout") return "Checkout";
+        if (lowerPath == "/checkout/confirmation") return "Order Confirmation";
+        if (lowerPath == "/categories") return "Categories";
+        if (lowerPath == "/privacy") return "Privacy Policy";
+        if (lowerPath.StartsWith("/products/detail")) return productId.HasValue ? null : "Product Detail";
+        return null; // will use raw path
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
     private static string ExtractSetCookieSid(string setCookieHeader)
     {
-        // Extract zs_sid value from "Set-Cookie: zs_sid=XXXX; ..." header
         if (string.IsNullOrEmpty(setCookieHeader)) return "";
         const string prefix = "zs_sid=";
         var idx = setCookieHeader.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
@@ -970,6 +976,7 @@ public class AnalyticsSession
 using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
 using ZamaneStore.Modules.Analytics.Models;
+using ZamaneStore.Modules.Orders.Models;
 
 namespace ZamaneStore.Modules.Analytics.Services;
 
@@ -977,13 +984,11 @@ namespace ZamaneStore.Modules.Analytics.Services;
 /// Background service that runs every hour to pre-aggregate analytics data
 /// into AnalyticsDailySnapshots and AnalyticsProductStats.
 ///
-/// This is the key to a fast dashboard: instead of scanning millions of event
-/// rows on every page load, the dashboard reads from a single pre-computed row
-/// per day. The background job runs cheaply on your 512MB server — it wakes up,
-/// does a batch SQL aggregation, then sleeps for an hour.
+/// BUG FIX: Previously registered as AddScoped (never ran). Now registered
+/// via AddHostedService in ServiceCollectionExtensions so it actually starts.
 ///
-/// Registration in Program.cs:
-///   builder.Services.AddHostedService&lt;AnalyticsAggregationService&gt;();
+/// BUG FIX: Cancelled orders are now excluded from GrossSales, ShippingRevenue,
+/// NetSales, AverageOrderValue, and CompletedOrders counts in snapshots.
 /// </summary>
 public class AnalyticsAggregationService : BackgroundService
 {
@@ -1047,29 +1052,32 @@ public class AnalyticsAggregationService : BackgroundService
         var dayStart = date;
         var dayEnd = date.AddDays(1);
 
-        // ── Pull raw events for the day ───────────────────────────────────
+        // ── Pull raw events for the day ────────────────────────────────────
         var events = await db.Set<AnalyticsEvent>()
             .AsNoTracking()
             .Where(e => e.Timestamp >= dayStart && e.Timestamp < dayEnd)
             .Select(e => new { e.SessionId, e.EventType, e.OrderId, e.OrderValue })
             .ToListAsync(ct);
 
-        // ── Pull session data for the day ─────────────────────────────────
+        // ── Pull session data for the day ──────────────────────────────────
         var sessions = await db.Set<AnalyticsSession>()
             .AsNoTracking()
             .Where(s => s.FirstSeenAt >= dayStart && s.FirstSeenAt < dayEnd)
             .Select(s => new { s.SessionId, s.DeviceType })
             .ToListAsync(ct);
 
-        // ── Pull order data for the day (from Orders table) ───────────────
+        // ── BUG FIX: Exclude Cancelled orders from sales figures ───────────
+        // Previously all orders were included, making Gross Sales and related
+        // KPIs count revenue from cancelled orders that were never fulfilled.
         var orders = await db.Orders
             .AsNoTracking()
-            .Where(o => o.CreatedAt >= dayStart && o.CreatedAt < dayEnd)
+            .Where(o => o.CreatedAt >= dayStart &&
+                        o.CreatedAt < dayEnd &&
+                        o.Status != OrderStatus.Cancelled)
             .Select(o => new { o.SubTotal, o.ShippingCost, o.TotalAmount })
             .ToListAsync(ct);
 
-        // ── Calculate metrics in memory ───────────────────────────────────
-        var sessionIds = sessions.Select(s => s.SessionId).ToHashSet();
+        // ── Calculate metrics in memory ────────────────────────────────────
         var atcSessions = events.Where(e => e.EventType == AnalyticsEventType.AddToCart)
                                       .Select(e => e.SessionId).Distinct().Count();
         var checkoutSessions = events.Where(e => e.EventType == AnalyticsEventType.CheckoutStarted)
@@ -1085,13 +1093,15 @@ public class AnalyticsAggregationService : BackgroundService
             UniqueVisitors = sessions.Select(s => s.SessionId).Distinct().Count(),
             TotalPageViews = events.Count(e => e.EventType is
                                     AnalyticsEventType.PageView or
-                                    AnalyticsEventType.ProductView),
+                                    AnalyticsEventType.ProductView or
+                                    AnalyticsEventType.CartViewed or
+                                    AnalyticsEventType.CheckoutStarted),
             AddToCartSessions = atcSessions,
             CheckoutSessions = checkoutSessions,
             CompletedOrders = completedOrders,
             GrossSales = grossSales,
             ShippingRevenue = shippingRevenue,
-            NetSales = grossSales,   // No refunds yet — same as gross
+            NetSales = grossSales,
             AverageOrderValue = completedOrders > 0 ? grossSales / completedOrders : 0,
             MobileVisitors = sessions.Count(s => s.DeviceType == "Mobile"),
             DesktopVisitors = sessions.Count(s => s.DeviceType == "Desktop"),
@@ -1100,7 +1110,7 @@ public class AnalyticsAggregationService : BackgroundService
             UpdatedAt = DateTime.UtcNow
         };
 
-        // ── Upsert: insert or update existing snapshot ────────────────────
+        // ── Upsert: insert or update existing snapshot ─────────────────────
         await db.Database.ExecuteSqlRawAsync("""
             INSERT INTO "AnalyticsDailySnapshots"
                 ("SnapshotDate","TotalSessions","UniqueVisitors","TotalPageViews",
@@ -1160,10 +1170,12 @@ public class AnalyticsAggregationService : BackgroundService
             .Select(g => new { ProductId = g.Key, Count = g.Count(), Units = g.Sum(e => e.Quantity ?? 1) })
             .ToListAsync(ct);
 
-        // Units sold from OrderItems (more accurate than events)
+        // BUG FIX: Exclude cancelled orders from units sold / revenue
         var soldItems = await db.OrderItems
             .AsNoTracking()
-            .Where(oi => oi.Order.CreatedAt >= dayStart && oi.Order.CreatedAt < dayEnd)
+            .Where(oi => oi.Order.CreatedAt >= dayStart &&
+                         oi.Order.CreatedAt < dayEnd &&
+                         oi.Order.Status != OrderStatus.Cancelled)
             .GroupBy(oi => new { oi.ProductId, oi.Product.Name })
             .Select(g => new
             {
@@ -1185,7 +1197,7 @@ public class AnalyticsAggregationService : BackgroundService
             .Select(p => new { p.Id, p.Name, p.StockQuantity })
             .ToListAsync(ct);
 
-        // ── Build and upsert per-product rows ─────────────────────────────
+        // ── Build and upsert per-product rows ──────────────────────────────
         var allProductIds = productViews.Select(p => p.ProductId!.Value)
             .Union(soldItems.Select(s => s.ProductId))
             .Distinct();
@@ -1331,35 +1343,48 @@ public class AnalyticsService : IAnalyticsService
     // ─────────────────────────────────────────────────────────────────────
     public async Task TrackEventAsync(AnalyticsEvent evt)
     {
-        // SQLite: INSERT OR IGNORE respects the UNIQUE constraint on IdempotencyKey.
-        // This is the hard guarantee — even if the app layer sends a duplicate,
-        // the database will reject it silently.
         try
         {
+            // ── FIX: Ensure the session row exists BEFORE inserting the event ──
+            // AddToCart and other POST-based events are NOT tracked by the middleware
+            // (which only handles GET requests). This means when a user clicks
+            // "Add to Cart", the session may not exist in the DB yet — which causes
+            // the FOREIGN KEY constraint error on AnalyticsEvents.SessionId.
+            // Solution: upsert the session using raw SQL (INSERT OR IGNORE) so it's
+            // guaranteed to exist before the event insert runs.
+            var now = DateTime.UtcNow;
             await _db.Database.ExecuteSqlRawAsync("""
-                INSERT OR IGNORE INTO "AnalyticsEvents"
-                    ("IdempotencyKey","SessionId","EventType","Path","PageName",
-                     "Timestamp","ProductId","ProductName","Quantity","OrderId","OrderValue")
-                VALUES
-                    ({0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10})
+                INSERT OR IGNORE INTO "AnalyticsSessions"
+                    ("SessionId","FirstSeenAt","LastSeenAt","IpAddress","UserAgent",
+                     "DeviceType","Browser","Country","City","Referrer","ReferrerDomain",
+                     "UtmSource","UtmMedium","UtmCampaign")
+                VALUES ({0},{1},{2},'','','Desktop','Unknown',NULL,NULL,NULL,NULL,NULL,NULL,NULL)
                 """,
-                evt.IdempotencyKey,
                 evt.SessionId,
-                evt.EventType,
-                evt.Path,
-                (object?)evt.PageName ?? DBNull.Value,
-                evt.Timestamp.ToString("o"),
-                (object?)evt.ProductId ?? DBNull.Value,
-                (object?)evt.ProductName ?? DBNull.Value,
-                (object?)evt.Quantity ?? DBNull.Value,
-                (object?)evt.OrderId ?? DBNull.Value,
-                (object?)evt.OrderValue ?? DBNull.Value
+                now.ToString("o"),
+                now.ToString("o")
             );
+
+            // ── Check idempotency ─────────────────────────────────────────────
+            var exists = await _db.AnalyticsEvents
+                .AnyAsync(e => e.IdempotencyKey == evt.IdempotencyKey);
+
+            if (exists)
+            {
+                _logger.LogInformation("Event with key {Key} already exists, skipping.", evt.IdempotencyKey);
+                return;
+            }
+
+            // ── Insert the event ──────────────────────────────────────────────
+            await _db.AnalyticsEvents.AddAsync(evt);
+            await _db.SaveChangesAsync();
+
+            _logger.LogInformation("Event {Type} tracked successfully.", evt.EventType);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to track event {Type} for session {Session}",
-                evt.EventType, evt.SessionId);
+            _logger.LogError(ex, "FAILED to track event {Type}. Error: {Message}", evt.EventType, ex.Message);
+            // لا نقوم بـ throw عشان فشل الـ analytics لا يوقف العملية الأساسية (AddToCart مثلاً)
         }
     }
 
@@ -1718,10 +1743,22 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddAnalyticsModule(this IServiceCollection services)
     {
-        // هنا بتسجل كل الـ Services الخاصة بالـ Analytics
         services.AddScoped<IAnalyticsService, AnalyticsService>();
-        services.AddScoped<AnalyticsAggregationService>();
         services.AddScoped<PageNameResolver>();
+
+        // ── BUG FIX: AnalyticsAggregationService was registered as AddScoped,
+        //    which means it was NEVER run as a background job. It must be
+        //    registered with AddHostedService so ASP.NET Core runs it as a
+        //    long-lived background service on app startup.
+        //    This is what was causing: Product data empty, Daily snapshots empty.
+        services.AddHostedService<AnalyticsAggregationService>();
+
+        // ── GeoIP: register the HttpClient named "GeoIp" + the service ────
+        services.AddHttpClient("GeoIp", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5); // never block a request long
+        });
+        services.AddSingleton<IGeoIpService, GeoIpService>();
 
         return services;
     }
@@ -3401,9 +3438,7 @@ public class IndexModel : PageModel
                 <div class="fw-bold" style="font-size:1.5rem;color:#16a34a">
                     EGP @Model.NetSales.ToString("N0")
                 </div>
-                <div class="text-muted" style="font-size:.75rem">
-                    After refunds & discounts
-                </div>
+                <div class="text-muted" style="font-size:.75rem">After refunds &amp; discounts</div>
             </div>
         </div>
     </div>
@@ -3415,8 +3450,7 @@ public class IndexModel : PageModel
                     @Model.TotalOrders.ToString("N0")
                 </div>
                 <div class="text-muted" style="font-size:.75rem">
-                    <span class="badge"
-                          style="background:#fef3c7;color:#92400e;font-size:.7rem">
+                    <span class="badge" style="background:#fef3c7;color:#92400e;font-size:.7rem">
                         @Model.PendingOrders pending
                     </span>
                 </div>
@@ -3469,29 +3503,24 @@ public class IndexModel : PageModel
 
 @* ── Conversion Funnel + Device Breakdown ─────────────────────────────── *@
 <div class="row g-3 mb-4">
-
     @* Funnel *@
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm rounded-3 h-100">
             <div class="card-body p-4">
                 <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
                     <i class="bi bi-funnel me-2 text-accent"></i>Conversion Funnel
-                    <span class="text-muted fw-normal" style="font-size:.8rem">
-                        — unique sessions at each step
-                    </span>
+                    <span class="text-muted fw-normal" style="font-size:.8rem">— unique sessions at each step</span>
                 </h5>
-
                 @{
                     var funnelSteps = new[]
                     {
-                                ("Sessions",           Model.FunnelSessions,          "primary",  "bi-people",       "100%",                              "—"),
-                                ("Added to Cart",      Model.FunnelAddToCart,         "success",  "bi-cart-plus",    $"{Model.RateAtcFromSessions}%",      $"{Model.RateAtcFromSessions}% from sessions"),
-                                ("Reached Checkout",   Model.FunnelCheckoutStarted,   "warning",  "bi-bag",          $"{Model.RateCheckoutFromAtc}%",      $"{Model.RateCheckoutFromAtc}% from cart"),
-                                ("Completed Purchase", Model.FunnelCheckoutCompleted, "danger",   "bi-check-circle", $"{Model.RateCompletedFromCheckout}%", $"{Model.RateCompletedFromCheckout}% from checkout"),
+                                ("Sessions",           Model.FunnelSessions,          "primary", "bi-people",       "100%",                              "—"),
+                                ("Added to Cart",      Model.FunnelAddToCart,         "success", "bi-cart-plus",    $"{Model.RateAtcFromSessions}%",      $"{Model.RateAtcFromSessions}% from sessions"),
+                                ("Reached Checkout",   Model.FunnelCheckoutStarted,   "warning", "bi-bag",          $"{Model.RateCheckoutFromAtc}%",      $"{Model.RateCheckoutFromAtc}% from cart"),
+                                ("Completed Purchase", Model.FunnelCheckoutCompleted, "danger",  "bi-check-circle", $"{Model.RateCompletedFromCheckout}%", $"{Model.RateCompletedFromCheckout}% from checkout"),
                                 };
                     var maxVal = (double)(Model.FunnelSessions > 0 ? Model.FunnelSessions : 1);
                 }
-
                 @foreach (var (label, count, color, icon, pct, tooltip) in funnelSteps)
                 {
                     var barWidth = $"{Math.Min(count / maxVal * 100, 100):F0}%";
@@ -3527,9 +3556,9 @@ public class IndexModel : PageModel
                     if (totalDev == 0) totalDev = 1;
                     var devices = new[]
                     {
-                                ("Mobile",  Model.MobileVisitors,  "bi-phone",         "#e94560"),
-                                ("Desktop", Model.DesktopVisitors, "bi-pc-display",    "#3b82f6"),
-                                ("Tablet",  Model.TabletVisitors,  "bi-tablet",        "#f59e0b"),
+                                ("Mobile",  Model.MobileVisitors,  "bi-phone",      "#e94560"),
+                                ("Desktop", Model.DesktopVisitors, "bi-pc-display", "#3b82f6"),
+                                ("Tablet",  Model.TabletVisitors,  "bi-tablet",     "#f59e0b"),
                                 };
                 }
                 @foreach (var (name, count, icon, clr) in devices)
@@ -3559,6 +3588,85 @@ public class IndexModel : PageModel
                     <div class="d-flex justify-content-between mb-2 small">
                         <span><i class="bi bi-link-45deg me-1 text-muted"></i>@domain</span>
                         <span class="fw-semibold">@sessions sessions</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ── Audience Geography ── NEW ─────────────────────────────────────────── *@
+<div class="row g-3 mb-4">
+    @* Countries *@
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
+                    <i class="bi bi-globe2 me-2 text-accent"></i>Top Countries
+                </h5>
+                @if (!Model.TopCountries.Any())
+                {
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-globe2 fs-2 d-block mb-2 opacity-25"></i>
+                        <p class="small mb-0">No geo data yet — visitors will appear here once ip-api.com resolves their IPs.</p>
+                    </div>
+                }
+                @{
+                    var maxCountry = Model.TopCountries.FirstOrDefault()?.Sessions ?? 1;
+                }
+                @foreach (var row in Model.TopCountries)
+                {
+                    var barW = $"{(double)row.Sessions / maxCountry * 100:F0}%";
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold small">@row.Name</span>
+                            <span class="text-muted small">@row.Sessions.ToString("N0") <span class="text-secondary">(@row.Pct%)</span></span>
+                        </div>
+                        <div class="progress rounded-pill" style="height:7px">
+                            <div class="progress-bar rounded-pill"
+                                 style="width:@barW;background:var(--zs-primary)"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* Cities *@
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
+                    <i class="bi bi-building me-2 text-accent"></i>Top Cities
+                </h5>
+                @if (!Model.TopCities.Any())
+                {
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-building fs-2 d-block mb-2 opacity-25"></i>
+                        <p class="small mb-0">City data will appear once geo lookup runs.</p>
+                    </div>
+                }
+                @{
+                    var maxCity = Model.TopCities.FirstOrDefault()?.Sessions ?? 1;
+                }
+                @foreach (var row in Model.TopCities)
+                {
+                    var barW = $"{(double)row.Sessions / maxCity * 100:F0}%";
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold small">
+                                @row.Name
+                                @if (!string.IsNullOrEmpty(row.Country))
+                                {
+                                    <span class="text-muted fw-normal">, @row.Country</span>
+                                }
+                            </span>
+                            <span class="text-muted small">@row.Sessions.ToString("N0") <span class="text-secondary">(@row.Pct%)</span></span>
+                        </div>
+                        <div class="progress rounded-pill" style="height:7px">
+                            <div class="progress-bar rounded-pill"
+                                 style="width:@barW;background:#3b82f6"></div>
+                        </div>
                     </div>
                 }
             </div>
@@ -3598,9 +3706,7 @@ public class IndexModel : PageModel
                         <td class="text-center">@p.UnitsSold.ToString("N0")</td>
                         <td class="text-end fw-semibold">EGP @p.Revenue.ToString("N0")</td>
                         <td class="text-center">
-                            <span class="fw-bold" style="color:@strColor">
-                                @p.SellThroughPct
-                            </span>
+                            <span class="fw-bold" style="color:@strColor">@p.SellThroughPct</span>
                         </td>
                     </tr>
                 }
@@ -3641,8 +3747,7 @@ public class IndexModel : PageModel
                         {
                             <tr>
                                 <td class="ps-4 text-muted">@rank++</td>
-                                <td class="fw-semibold" style="max-width:180px;
-                                         overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                                <td class="fw-semibold" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
                                     @name
                                 </td>
                                 <td class="text-end pe-4">@views.ToString("N0")</td>
@@ -3691,9 +3796,7 @@ public class IndexModel : PageModel
                                 <td class="ps-4 fw-semibold">#@o.Id</td>
                                 <td>
                                     @o.Customer.FullName
-                                    <div class="text-muted" style="font-size:.75rem">
-                                        @o.CreatedAt.ToString("dd MMM")
-                                    </div>
+                                    <div class="text-muted" style="font-size:.75rem">@o.CreatedAt.ToString("dd MMM")</div>
                                 </td>
                                 <td class="text-end fw-semibold">EGP @o.TotalAmount.ToString("N0")</td>
                                 <td class="text-center pe-4">
@@ -3730,7 +3833,7 @@ public class DashboardModel : PageModel
 
     // ── Date range ────────────────────────────────────────────────────────
     [BindProperty(SupportsGet = true)]
-    public int Days { get; set; } = 30;   // default: last 30 days
+    public int Days { get; set; } = 30;
 
     // ── Financial KPIs ────────────────────────────────────────────────────
     public decimal GrossSales { get; private set; }
@@ -3745,19 +3848,23 @@ public class DashboardModel : PageModel
     public int UniqueVisitors { get; private set; }
     public int TotalPageViews { get; private set; }
 
-    // ── Funnel (session-based, zero double-counting) ──────────────────────
-    public int FunnelSessions { get; private set; }  // all sessions
-    public int FunnelAddToCart { get; private set; }  // sessions with ATC event
-    public int FunnelCheckoutStarted { get; private set; }  // sessions reaching checkout
-    public int FunnelCheckoutCompleted { get; private set; }  // sessions that placed order
-    public double RateAtcFromSessions { get; private set; }  // ATC / Sessions
-    public double RateCheckoutFromAtc { get; private set; }  // Checkout / ATC
-    public double RateCompletedFromCheckout { get; private set; }// Completed / Checkout
+    // ── Funnel ────────────────────────────────────────────────────────────
+    public int FunnelSessions { get; private set; }
+    public int FunnelAddToCart { get; private set; }
+    public int FunnelCheckoutStarted { get; private set; }
+    public int FunnelCheckoutCompleted { get; private set; }
+    public double RateAtcFromSessions { get; private set; }
+    public double RateCheckoutFromAtc { get; private set; }
+    public double RateCompletedFromCheckout { get; private set; }
 
     // ── Device breakdown ──────────────────────────────────────────────────
     public int MobileVisitors { get; private set; }
     public int DesktopVisitors { get; private set; }
     public int TabletVisitors { get; private set; }
+
+    // ── Geo ───────────────────────────────────────────────────────────────
+    public List<GeoRow> TopCountries { get; private set; } = new();
+    public List<GeoRow> TopCities { get; private set; } = new();
 
     // ── Top pages ─────────────────────────────────────────────────────────
     public List<(string PageName, int Views)> TopPages { get; private set; } = new();
@@ -3765,7 +3872,7 @@ public class DashboardModel : PageModel
     // ── Top referrers ─────────────────────────────────────────────────────
     public List<(string Domain, int Sessions)> TopReferrers { get; private set; } = new();
 
-    // ── Daily trend (for sparkline) ────────────────────────────────────────
+    // ── Daily trend ───────────────────────────────────────────────────────
     public List<(string Date, int Sessions, decimal Revenue)> DailyTrend
     { get; private set; } = new();
 
@@ -3782,6 +3889,7 @@ public class DashboardModel : PageModel
 
         await LoadFinancialKpisAsync(since);
         await LoadTrafficAndFunnelAsync(since);
+        await LoadGeoAsync(since);
         await LoadTopPagesAsync(since);
         await LoadTopReferrersAsync(since);
         await LoadDailyTrendAsync(since);
@@ -3789,28 +3897,28 @@ public class DashboardModel : PageModel
         await LoadRecentOrdersAsync();
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // FINANCIAL KPIs — from Orders table (authoritative source)
-    // ─────────────────────────────────────────────────────────────────────
     private async Task LoadFinancialKpisAsync(DateTime since)
     {
         var orders = await _db.Orders
             .AsNoTracking()
-            .Where(o => o.CreatedAt >= since)
+            .Where(o => o.CreatedAt >= since && o.Status != OrderStatus.Cancelled)
             .Select(o => new { o.SubTotal, o.ShippingCost, o.TotalAmount, o.Status })
             .ToListAsync();
 
-        TotalOrders = orders.Count;
-        PendingOrders = orders.Count(o => o.Status == OrderStatus.Pending);
+        var allOrders = await _db.Orders
+            .AsNoTracking()
+            .Where(o => o.CreatedAt >= since)
+            .Select(o => new { o.Status })
+            .ToListAsync();
+
+        TotalOrders = allOrders.Count(o => o.Status != OrderStatus.Cancelled);
+        PendingOrders = allOrders.Count(o => o.Status == OrderStatus.Pending);
         GrossSales = orders.Sum(o => o.SubTotal);
         ShippingRevenue = orders.Sum(o => o.ShippingCost);
-        NetSales = GrossSales;   // No refunds implemented yet
+        NetSales = GrossSales;
         AverageOrderValue = TotalOrders > 0 ? GrossSales / TotalOrders : 0;
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // TRAFFIC + FUNNEL — from AnalyticsEvents (session-based)
-    // ─────────────────────────────────────────────────────────────────────
     private async Task LoadTrafficAndFunnelAsync(DateTime since)
     {
         var events = await _db.Set<AnalyticsEvent>()
@@ -3825,58 +3933,89 @@ public class DashboardModel : PageModel
             .Select(s => new { s.SessionId, s.DeviceType })
             .ToListAsync();
 
-        // Traffic
         TotalSessions = sessions.Count;
         UniqueVisitors = sessions.Select(s => s.SessionId).Distinct().Count();
+
         TotalPageViews = events.Count(e =>
-            e.EventType == AnalyticsEventType.PageView || e.EventType == AnalyticsEventType.ProductView);
+            e.EventType == AnalyticsEventType.PageView ||
+            e.EventType == AnalyticsEventType.ProductView ||
+            e.EventType == AnalyticsEventType.CartViewed ||
+            e.EventType == AnalyticsEventType.CheckoutStarted);
 
-        // Funnel: count DISTINCT sessions at each step
         FunnelSessions = TotalSessions;
-        FunnelAddToCart = events
-            .Where(e => e.EventType == AnalyticsEventType.AddToCart)
-            .Select(e => e.SessionId).Distinct().Count();
-        FunnelCheckoutStarted = events
-            .Where(e => e.EventType == AnalyticsEventType.CheckoutStarted)
-            .Select(e => e.SessionId).Distinct().Count();
-        FunnelCheckoutCompleted = events
-            .Where(e => e.EventType == AnalyticsEventType.CheckoutCompleted)
-            .Select(e => e.SessionId).Distinct().Count();
+        FunnelAddToCart = events.Where(e => e.EventType == AnalyticsEventType.AddToCart).Select(e => e.SessionId).Distinct().Count();
+        FunnelCheckoutStarted = events.Where(e => e.EventType == AnalyticsEventType.CheckoutStarted).Select(e => e.SessionId).Distinct().Count();
+        FunnelCheckoutCompleted = events.Where(e => e.EventType == AnalyticsEventType.CheckoutCompleted).Select(e => e.SessionId).Distinct().Count();
 
-        // Conversion rates
         RateAtcFromSessions = Pct(FunnelAddToCart, FunnelSessions);
         RateCheckoutFromAtc = Pct(FunnelCheckoutStarted, FunnelAddToCart);
         RateCompletedFromCheckout = Pct(FunnelCheckoutCompleted, FunnelCheckoutStarted);
 
-        // Device breakdown
         MobileVisitors = sessions.Count(s => s.DeviceType == "Mobile");
         DesktopVisitors = sessions.Count(s => s.DeviceType == "Desktop");
         TabletVisitors = sessions.Count(s => s.DeviceType == "Tablet");
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // TOP PAGES — from AnalyticsEvents
-    // ─────────────────────────────────────────────────────────────────────
+    private async Task LoadGeoAsync(DateTime since)
+    {
+        var geoSessions = await _db.Set<AnalyticsSession>()
+            .AsNoTracking()
+            .Where(s => s.FirstSeenAt >= since)
+            .Select(s => new { s.Country, s.City })
+            .ToListAsync();
+
+        var withCountry = geoSessions.Where(s => !string.IsNullOrEmpty(s.Country)).ToList();
+        var totalGeo = withCountry.Count;
+
+        TopCountries = withCountry
+            .GroupBy(s => s.Country!)
+            .Select(g => new GeoRow
+            {
+                Name = g.Key == "Local" ? "🖥 Local / Dev" : g.Key,
+                Sessions = g.Count(),
+                Pct = totalGeo > 0 ? Math.Round((double)g.Count() / totalGeo * 100, 1) : 0
+            })
+            .OrderByDescending(r => r.Sessions)
+            .Take(10)
+            .ToList();
+
+        var withCity = geoSessions.Where(s => !string.IsNullOrEmpty(s.City)).ToList();
+        var totalCity = withCity.Count;
+
+        TopCities = withCity
+            .GroupBy(s => new { s.City, s.Country })
+            .Select(g => new GeoRow
+            {
+                Name = g.Key.City == "Local" ? "🖥 Local / Dev" : g.Key.City!,
+                Country = g.Key.Country == "Local" ? null : g.Key.Country,
+                Sessions = g.Count(),
+                Pct = totalCity > 0 ? Math.Round((double)g.Count() / totalCity * 100, 1) : 0
+            })
+            .OrderByDescending(r => r.Sessions)
+            .Take(10)
+            .ToList();
+    }
+
     private async Task LoadTopPagesAsync(DateTime since)
     {
         var pageEvents = await _db.Set<AnalyticsEvent>()
             .AsNoTracking()
             .Where(e => e.Timestamp >= since &&
-                       (e.EventType == AnalyticsEventType.PageView || e.EventType == AnalyticsEventType.ProductView))
+                       (e.EventType == AnalyticsEventType.PageView ||
+                        e.EventType == AnalyticsEventType.ProductView ||
+                        e.EventType == AnalyticsEventType.CartViewed ||
+                        e.EventType == AnalyticsEventType.CheckoutStarted))
             .Select(e => new { e.PageName, e.Path })
             .ToListAsync();
 
         TopPages = pageEvents
             .GroupBy(e => e.PageName ?? e.Path)
-            .Select(g => (g.Key, g.Count()))
+            .Select(g => (g.Key ?? "Unknown", g.Count()))
             .OrderByDescending(x => x.Item2)
             .Take(10)
             .ToList();
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // TOP REFERRERS — from AnalyticsSessions
-    // ─────────────────────────────────────────────────────────────────────
     private async Task LoadTopReferrersAsync(DateTime since)
     {
         var sessionRefs = await _db.Set<AnalyticsSession>()
@@ -3893,9 +4032,6 @@ public class DashboardModel : PageModel
             .ToList();
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // DAILY TREND — from pre-aggregated snapshots (FAST)
-    // ─────────────────────────────────────────────────────────────────────
     private async Task LoadDailyTrendAsync(DateTime since)
     {
         var sinceStr = since.ToString("yyyy-MM-dd");
@@ -3912,40 +4048,76 @@ public class DashboardModel : PageModel
             .ToList();
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // PRODUCT ANALYTICS — Fixed for SQLite (Client-side aggregation)
-    // ─────────────────────────────────────────────────────────────────────
     private async Task LoadProductAnalyticsAsync(DateTime since)
     {
         var sinceStr = since.ToString("yyyy-MM-dd");
 
-        // 1. Get raw data from DB
         var stats = await _db.Set<AnalyticsProductStats>()
             .AsNoTracking()
             .Where(s => string.Compare(s.SnapshotDate, sinceStr) >= 0)
             .ToListAsync();
 
-        // 2. Perform aggregation in memory (LINQ to Objects)
-        TopProducts = stats
-            .GroupBy(s => new { s.ProductId, s.ProductName })
-            .Select(g => new ProductAnalyticsRow
+        if (stats.Any())
+        {
+            TopProducts = stats
+                .GroupBy(s => new { s.ProductId, s.ProductName })
+                .Select(g => new ProductAnalyticsRow
+                {
+                    ProductId = g.Key.ProductId,
+                    ProductName = g.Key.ProductName,
+                    TotalViews = g.Sum(s => s.Views),
+                    AddToCartCount = g.Sum(s => s.AddToCartCount),
+                    UnitsSold = g.Sum(s => s.UnitsSold),
+                    Revenue = g.Sum(s => s.Revenue),
+                    SellThroughRate = g.OrderByDescending(s => s.SnapshotDate)
+                                        .Select(s => s.SellThroughRate)
+                                        .FirstOrDefault()
+                })
+                .OrderByDescending(r => r.Revenue)
+                .Take(10)
+                .ToList();
+        }
+        else
+        {
+            // FIX: تم سحب البيانات للذاكرة أولاً قبل إجراء الـ GroupBy والـ Sum
+            // لتجنب خطأ الـ SQLite مع الـ Decimal
+            var rawOrderItems = await _db.OrderItems
+                .AsNoTracking()
+                .Where(oi => oi.Order.CreatedAt >= since && oi.Order.Status != OrderStatus.Cancelled)
+                .Select(oi => new {
+                    oi.ProductId,
+                    ProductName = oi.Product.Name,
+                    oi.Quantity,
+                    oi.UnitPrice
+                })
+                .ToListAsync();
+
+            var soldItems = rawOrderItems
+                .GroupBy(oi => new { oi.ProductId, oi.ProductName })
+                .Select(g => new
+                {
+                    g.Key.ProductId,
+                    g.Key.ProductName,
+                    UnitsSold = g.Sum(oi => oi.Quantity),
+                    Revenue = g.Sum(oi => oi.UnitPrice * oi.Quantity)
+                })
+                .OrderByDescending(g => g.Revenue)
+                .Take(10)
+                .ToList();
+
+            TopProducts = soldItems.Select(s => new ProductAnalyticsRow
             {
-                ProductId = g.Key.ProductId,
-                ProductName = g.Key.ProductName,
-                TotalViews = g.Sum(s => s.Views),
-                AddToCartCount = g.Sum(s => s.AddToCartCount),
-                UnitsSold = g.Sum(s => s.UnitsSold),
-                Revenue = g.Sum(s => s.Revenue),
-                SellThroughRate = g.OrderByDescending(s => s.SnapshotDate)
-                                   .Select(s => s.SellThroughRate)
-                                   .FirstOrDefault()
-            })
-            .OrderByDescending(r => r.Revenue)
-            .Take(10)
-            .ToList();
+                ProductId = s.ProductId,
+                ProductName = s.ProductName,
+                TotalViews = 0,
+                AddToCartCount = 0,
+                UnitsSold = s.UnitsSold,
+                Revenue = s.Revenue,
+                SellThroughRate = 0
+            }).ToList();
+        }
     }
 
-    // ─────────────────────────────────────────────────────────────────────
     private async Task LoadRecentOrdersAsync()
     {
         RecentOrders = await _db.Orders
@@ -3960,7 +4132,6 @@ public class DashboardModel : PageModel
         => denominator > 0 ? Math.Round((double)numerator / denominator * 100, 1) : 0;
 }
 
-// ── View model ─────────────────────────────────────────────────────────────
 public class ProductAnalyticsRow
 {
     public int ProductId { get; set; }
@@ -3971,6 +4142,14 @@ public class ProductAnalyticsRow
     public decimal Revenue { get; set; }
     public decimal SellThroughRate { get; set; }
     public string SellThroughPct => $"{SellThroughRate * 100:F0}%";
+}
+
+public class GeoRow
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Country { get; set; }   // only used for cities
+    public int Sessions { get; set; }
+    public double Pct { get; set; }
 }
 
 
@@ -4381,8 +4560,12 @@ public class IndexModel : PageModel
             ImagePath = product.ImagePath
         });
 
-        // Use provided key or generate one
-        var idemKey = addToCartKey ?? Guid.NewGuid().ToString();
+        // FIX: Always generate a fresh GUID so every "Add to Cart" action
+        // is recorded as a new event, even from the same session/product.
+        // The old code reused the key passed from the form which could be
+        // the same across multiple clicks, causing the second click to be
+        // silently ignored by the idempotency check.
+        var idemKey = Guid.NewGuid().ToString();
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
 
         await _analytics.TrackEventAsync(new AnalyticsEvent
@@ -4426,7 +4609,6 @@ public class IndexModel : PageModel
         SubTotal = CartItems.Sum(c => c.LineTotal);
     }
 }
-
 
 
 ===== FILE: E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Checkout\Confirmation.cshtml =====
@@ -5118,13 +5300,12 @@ public class DetailModel : PageModel
         });
 
         // ── Track AddToCart with idempotency ───────────────────────────────
-        // Use the key from the form POST. If this exact POST already
-        // inserted a row (network retry, double-submit), the UNIQUE
-        // constraint on IdempotencyKey will silently ignore the duplicate.
+        // FIX: Always generate a fresh GUID so every "Add to Cart" click
+        // is recorded independently. The form key (addToCartKey) was designed
+        // to prevent double-submit on page refresh — but it blocked counting
+        // intentional repeated adds of the same product.
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
-        var idemKey = string.IsNullOrEmpty(addToCartKey)
-            ? Guid.NewGuid().ToString()   // fallback if key was missing
-            : addToCartKey;
+        var idemKey = Guid.NewGuid().ToString(); // always unique → always recorded
 
         await _analytics.TrackEventAsync(new AnalyticsEvent
         {
@@ -5143,8 +5324,6 @@ public class DetailModel : PageModel
         return RedirectToPage("/Cart/Index");
     }
 }
-
-
 
 
 ===== FILE: E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Products\Index.cshtml =====
