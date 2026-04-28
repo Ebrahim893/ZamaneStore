@@ -4,11 +4,119 @@
     ViewData["Title"] = "Dashboard";
     Layout = "_AdminLayout";
 }
+<style>
+    /* Table Improvements */
+    .table-container {
+        background: #fff;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid #e9ecef;
+    }
 
-@* ── Date Range Selector ──────────────────────────────────────────────── *@
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    .table thead th {
+        background-color: #f8f9fa;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+        color: #6c757d;
+        padding: 1rem !important;
+    }
+
+    .table tbody td {
+        padding: 1rem !important;
+        vertical-align: middle;
+    }
+
+    .badge-status {
+        padding: 0.4rem 0.8rem;
+        border-radius: 50rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .status-pending {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .status-completed {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .status-cancelled {
+        background: #f8d7da;
+        color: #721c24;
+    }
+
+    /* Live Card */
+    .live-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 1.4rem 1.6rem;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+        .live-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #00e5a0, transparent);
+        }
+
+    .live-pulse {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #00e5a0;
+        flex-shrink: 0;
+        animation: pulse 1.8s infinite;
+        box-shadow: 0 0 8px #00e5a0;
+    }
+
+    .live-card .stat-label {
+        margin-bottom: .3rem;
+    }
+
+    .live-card .stat-value {
+        font-size: 2rem;
+    }
+
+    /* Cart Abandonment Section */
+    .abandonment-summary-cell {
+        border-right: 1px solid #e9ecef;
+    }
+
+    .abandonment-summary-cell:last-child {
+        border-right: none;
+    }
+
+    .conv-bar-track {
+        background: #f0f0f0;
+        border-radius: 50rem;
+        height: 7px;
+        overflow: hidden;
+    }
+
+    .conv-bar-fill {
+        height: 100%;
+        border-radius: 50rem;
+        transition: width 0.4s ease;
+    }
+</style>
+
+@* Date Range Selector *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 px-4">
     <h2 class="fw-bold mb-0" style="color:var(--zs-primary)">
-        <i class="bi bi-speedometer2 me-2 text-accent"></i>Analytics Dashboard
+        <i class="bi bi-speedometer2 me-2 text-accent"></i>Business Dashboard
     </h2>
     <div class="d-flex gap-2">
         @foreach (var d in new[] { 7, 30, 90 })
@@ -21,398 +129,391 @@
     </div>
 </div>
 
-@* ── Financial KPIs ───────────────────────────────────────────────────── *@
-<div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-body py-3 px-4">
-                <div class="text-muted small mb-1">Gross Sales</div>
-                <div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">
-                    EGP @Model.GrossSales.ToString("N0")
-                </div>
-                <div class="text-muted" style="font-size:.75rem">
-                    Shipping: EGP @Model.ShippingRevenue.ToString("N0")
+@* Financial KPIs *@
+<div class="container-fluid px-4">
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-3 h-100"><div class="card-body py-3 px-4"><div class="text-muted small mb-1">Gross Sales</div><div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">EGP @Model.GrossSales.ToString("N0")</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-3 h-100"><div class="card-body py-3 px-4"><div class="text-muted small mb-1">Net Sales</div><div class="fw-bold" style="font-size:1.5rem;color:#16a34a">EGP @Model.NetSales.ToString("N0")</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-3 h-100"><div class="card-body py-3 px-4"><div class="text-muted small mb-1">Total Orders</div><div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">@Model.TotalOrders.ToString("N0")</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-3 h-100"><div class="card-body py-3 px-4"><div class="text-muted small mb-1">Avg. Order Value</div><div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">EGP @Model.AverageOrderValue.ToString("N0")</div></div></div></div>
+    </div>
+</div>
+
+@* Order Status Overview *@
+<div class="container-fluid px-4 mb-4">
+    <div class="row g-3">
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body py-3 px-4 d-flex justify-content-between align-items-center">
+                    <div><div class="text-muted small mb-1">Pending</div><div class="fw-bold" style="font-size:1.25rem;color:#ffc107">@Model.PendingOrders</div></div>
+                    <i class="bi bi-clock-history text-warning" style="font-size:1.5rem"></i>
                 </div>
             </div>
         </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-body py-3 px-4">
-                <div class="text-muted small mb-1">Net Sales</div>
-                <div class="fw-bold" style="font-size:1.5rem;color:#16a34a">
-                    EGP @Model.NetSales.ToString("N0")
-                </div>
-                <div class="text-muted" style="font-size:.75rem">After refunds &amp; discounts</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-body py-3 px-4">
-                <div class="text-muted small mb-1">Total Orders</div>
-                <div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">
-                    @Model.TotalOrders.ToString("N0")
-                </div>
-                <div class="text-muted" style="font-size:.75rem">
-                    <span class="badge" style="background:#fef3c7;color:#92400e;font-size:.7rem">
-                        @Model.PendingOrders pending
-                    </span>
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body py-3 px-4 d-flex justify-content-between align-items-center">
+                    <div><div class="text-muted small mb-1">Confirmed</div><div class="fw-bold" style="font-size:1.25rem;color:#0d6efd">@Model.ConfirmedOrders</div></div>
+                    <i class="bi bi-check-circle text-primary" style="font-size:1.5rem"></i>
                 </div>
             </div>
         </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-body py-3 px-4">
-                <div class="text-muted small mb-1">Avg. Order Value</div>
-                <div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">
-                    EGP @Model.AverageOrderValue.ToString("N0")
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body py-3 px-4 d-flex justify-content-between align-items-center">
+                    <div><div class="text-muted small mb-1">Shipped</div><div class="fw-bold" style="font-size:1.25rem;color:#6f42c1">@Model.ShippedOrders</div></div>
+                    <i class="bi bi-truck" style="font-size:1.5rem;color:#6f42c1"></i>
                 </div>
-                <div class="text-muted" style="font-size:.75rem">per order</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body py-3 px-4 d-flex justify-content-between align-items-center">
+                    <div><div class="text-muted small mb-1">Delivered</div><div class="fw-bold" style="font-size:1.25rem;color:#198754">@Model.DeliveredOrders</div></div>
+                    <i class="bi bi-bag-check text-success" style="font-size:1.5rem"></i>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-@* ── Traffic KPIs ─────────────────────────────────────────────────────── *@
-<div class="row g-3 mb-4">
-    <div class="col-4">
-        <div class="card border-0 shadow-sm rounded-3">
-            <div class="card-body text-center py-3">
-                <i class="bi bi-people fs-3 text-primary d-block mb-1"></i>
-                <div class="fw-bold fs-5">@Model.TotalSessions.ToString("N0")</div>
-                <div class="text-muted small">Sessions</div>
+@* Analytics Dashboard *@
+<div class="container-fluid px-4">
+    <div class="dash-header d-flex align-items-center justify-content-between">
+        <h1 class="dash-title"><span class="live-dot"></span> Analytics <span>Dashboard</span></h1>
+        <button class="btn btn-sm" style="background:var(--surface);border:1px solid var(--border);color:var(--muted);font-family:'DM Mono',monospace;font-size:.75rem;" onclick="refreshData()">↻ Refresh</button>
+    </div>
+    <div class="dash-error" id="errorBanner" style="display:none;">⚠ Failed to load analytics data.</div>
+    <div class="period-bar" id="periodBar">
+        <button class="period-btn active" data-period="0day">Today</button>
+        <button class="period-btn" data-period="24hour">24h</button>
+        <button class="period-btn" data-period="0week">This Week</button>
+        <button class="period-btn" data-period="7day">7 Days</button>
+        <button class="period-btn" data-period="0month">This Month</button>
+        <button class="period-btn" data-period="30day">30 Days</button>
+    </div>
+
+    @* Stat Cards + Live Card *@
+    <div class="row g-3 mb-4" id="statCards">
+        @* Live Now *@
+        <div class="col-12 col-md-3">
+            <div class="live-card h-100">
+                <div class="live-pulse"></div>
+                <div>
+                    <div class="stat-label">Live Now</div>
+                    <div class="stat-value" id="statLive">—</div>
+                    <div class="stat-sub">active visitors</div>
+                </div>
             </div>
         </div>
+        <div class="col-6 col-md-2"><div class="stat-card h-100"><div class="stat-icon">👁</div><div class="stat-label">Page Views</div><div class="stat-value" id="statViews">—</div><div class="stat-sub" id="statViewsSub"></div></div></div>
+        <div class="col-6 col-md-2"><div class="stat-card c2 h-100"><div class="stat-icon">🚶</div><div class="stat-label">Visits</div><div class="stat-value" id="statVisits">—</div></div></div>
+        <div class="col-6 col-md-2"><div class="stat-card c3 h-100"><div class="stat-icon">👤</div><div class="stat-label">Visitors</div><div class="stat-value" id="statVisitors">—</div></div></div>
+        <div class="col-6 col-md-2"><div class="stat-card c4 h-100"><div class="stat-icon">⏱</div><div class="stat-label">Avg. Duration</div><div class="stat-value" id="statDuration">—</div><div class="stat-sub">per visit</div></div></div>
     </div>
-    <div class="col-4">
-        <div class="card border-0 shadow-sm rounded-3">
-            <div class="card-body text-center py-3">
-                <i class="bi bi-person fs-3 text-info d-block mb-1"></i>
-                <div class="fw-bold fs-5">@Model.UniqueVisitors.ToString("N0")</div>
-                <div class="text-muted small">Unique Visitors</div>
-            </div>
-        </div>
+
+    <div class="row g-3" id="detailSection">
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">📄 Top Pages</div><div id="listPages"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">🌍 Regions</div><div id="listRegions"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">💻 Operating Systems</div><div id="listOS"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">🌐 Browsers</div><div id="listBrowsers"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">📱 Devices</div><div id="listDevices"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">🔗 Referrers</div><div id="listReferrers"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
     </div>
-    <div class="col-4">
-        <div class="card border-0 shadow-sm rounded-3">
-            <div class="card-body text-center py-3">
-                <i class="bi bi-eye fs-3 text-secondary d-block mb-1"></i>
-                <div class="fw-bold fs-5">@Model.TotalPageViews.ToString("N0")</div>
-                <div class="text-muted small">Page Views</div>
-            </div>
-        </div>
-    </div>
+    <div class="last-updated" id="lastUpdated"></div>
 </div>
 
-@* ── Conversion Funnel + Device Breakdown ─────────────────────────────── *@
-<div class="row g-3 mb-4">
-    @* Funnel *@
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-body p-4">
-                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
-                    <i class="bi bi-funnel me-2 text-accent"></i>Conversion Funnel
-                    <span class="text-muted fw-normal" style="font-size:.8rem">— unique sessions at each step</span>
-                </h5>
-                @{
-                    var funnelSteps = new[]
+@* Recent Orders *@
+<div class="container-fluid px-4 mt-4">
+    <div class="table-container shadow-sm mb-4">
+        <div class="px-4 py-3 fw-bold border-bottom" style="color:var(--adm-sidebar)">
+            <i class="bi bi-clock-history me-2"></i>Recent Orders
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Order ID</th>
+                        <th>Customer</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in Model.RecentOrders)
                     {
-                                ("Sessions",           Model.FunnelSessions,          "primary", "bi-people",       "100%",                              "—"),
-                                ("Added to Cart",      Model.FunnelAddToCart,         "success", "bi-cart-plus",    $"{Model.RateAtcFromSessions}%",      $"{Model.RateAtcFromSessions}% from sessions"),
-                                ("Reached Checkout",   Model.FunnelCheckoutStarted,   "warning", "bi-bag",          $"{Model.RateCheckoutFromAtc}%",      $"{Model.RateCheckoutFromAtc}% from cart"),
-                                ("Completed Purchase", Model.FunnelCheckoutCompleted, "danger",  "bi-check-circle", $"{Model.RateCompletedFromCheckout}%", $"{Model.RateCompletedFromCheckout}% from checkout"),
-                                };
-                    var maxVal = (double)(Model.FunnelSessions > 0 ? Model.FunnelSessions : 1);
-                }
-                @foreach (var (label, count, color, icon, pct, tooltip) in funnelSteps)
-                {
-                    var barWidth = $"{Math.Min(count / maxVal * 100, 100):F0}%";
-                    <div class="mb-4">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-semibold small">
-                                <i class="bi @icon me-1 text-@color"></i>@label
-                            </span>
-                            <span>
-                                <strong>@count.ToString("N0")</strong>
-                                <span class="text-muted small ms-2">@tooltip</span>
-                            </span>
-                        </div>
-                        <div class="progress rounded-pill" style="height:12px">
-                            <div class="progress-bar bg-@color rounded-pill"
-                                 style="width:@barWidth" title="@pct"></div>
-                        </div>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-
-    @* Device Breakdown *@
-    <div class="col-lg-5">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-body p-4">
-                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
-                    <i class="bi bi-phone me-2 text-accent"></i>Devices
-                </h5>
-                @{
-                    var totalDev = Model.MobileVisitors + Model.DesktopVisitors + Model.TabletVisitors;
-                    if (totalDev == 0) totalDev = 1;
-                    var devices = new[]
-                    {
-                                ("Mobile",  Model.MobileVisitors,  "bi-phone",      "#e94560"),
-                                ("Desktop", Model.DesktopVisitors, "bi-pc-display", "#3b82f6"),
-                                ("Tablet",  Model.TabletVisitors,  "bi-tablet",     "#f59e0b"),
-                                };
-                }
-                @foreach (var (name, count, icon, clr) in devices)
-                {
-                    var pct = (double)count / totalDev * 100;
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between mb-1">
-                            <span><i class="bi @icon me-2" style="color:@clr"></i>@name</span>
-                            <span class="text-muted small">@count.ToString("N0") (@pct.ToString("F0")%)</span>
-                        </div>
-                        <div class="progress rounded-pill" style="height:8px">
-                            <div class="progress-bar rounded-pill"
-                                 style="width:@(pct.ToString("F0"))%;background:@clr"></div>
-                        </div>
-                    </div>
-                }
-
-                <hr class="my-4" />
-
-                <h6 class="fw-bold mb-3">Top Referrers</h6>
-                @if (!Model.TopReferrers.Any())
-                {
-                    <p class="text-muted small">No external referrers yet.</p>
-                }
-                @foreach (var (domain, sessions) in Model.TopReferrers.Take(5))
-                {
-                    <div class="d-flex justify-content-between mb-2 small">
-                        <span><i class="bi bi-link-45deg me-1 text-muted"></i>@domain</span>
-                        <span class="fw-semibold">@sessions sessions</span>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-</div>
-
-@* ── Audience Geography ── NEW ─────────────────────────────────────────── *@
-<div class="row g-3 mb-4">
-    @* Countries *@
-    <div class="col-md-6">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-body p-4">
-                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
-                    <i class="bi bi-globe2 me-2 text-accent"></i>Top Countries
-                </h5>
-                @if (!Model.TopCountries.Any())
-                {
-                    <div class="text-center text-muted py-4">
-                        <i class="bi bi-globe2 fs-2 d-block mb-2 opacity-25"></i>
-                        <p class="small mb-0">No geo data yet — visitors will appear here once ip-api.com resolves their IPs.</p>
-                    </div>
-                }
-                @{
-                    var maxCountry = Model.TopCountries.FirstOrDefault()?.Sessions ?? 1;
-                }
-                @foreach (var row in Model.TopCountries)
-                {
-                    var barW = $"{(double)row.Sessions / maxCountry * 100:F0}%";
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-semibold small">@row.Name</span>
-                            <span class="text-muted small">@row.Sessions.ToString("N0") <span class="text-secondary">(@row.Pct%)</span></span>
-                        </div>
-                        <div class="progress rounded-pill" style="height:7px">
-                            <div class="progress-bar rounded-pill"
-                                 style="width:@barW;background:var(--zs-primary)"></div>
-                        </div>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-
-    @* Cities *@
-    <div class="col-md-6">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-body p-4">
-                <h5 class="fw-bold mb-4" style="color:var(--zs-primary)">
-                    <i class="bi bi-building me-2 text-accent"></i>Top Cities
-                </h5>
-                @if (!Model.TopCities.Any())
-                {
-                    <div class="text-center text-muted py-4">
-                        <i class="bi bi-building fs-2 d-block mb-2 opacity-25"></i>
-                        <p class="small mb-0">City data will appear once geo lookup runs.</p>
-                    </div>
-                }
-                @{
-                    var maxCity = Model.TopCities.FirstOrDefault()?.Sessions ?? 1;
-                }
-                @foreach (var row in Model.TopCities)
-                {
-                    var barW = $"{(double)row.Sessions / maxCity * 100:F0}%";
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-semibold small">
-                                @row.Name
-                                @if (!string.IsNullOrEmpty(row.Country))
-                                {
-                                    <span class="text-muted fw-normal">, @row.Country</span>
+                        <tr>
+                            <td class="ps-4 fw-semibold">#@o.Id</td>
+                            <td>
+                                <div>@o.Customer.FullName</div>
+                                <div class="text-muted" style="font-size:0.75rem">@o.CreatedAt.ToString("dd MMM yyyy")</div>
+                            </td>
+                            <td class="text-end fw-bold">EGP @o.TotalAmount.ToString("N0")</td>
+                            <td class="text-center">
+                                @{
+                                    string statusClass = o.Status.ToString() switch { "Pending" => "status-pending", "Completed" => "status-completed", "Cancelled" => "status-cancelled", _ => "bg-secondary text-white" };
                                 }
-                            </span>
-                            <span class="text-muted small">@row.Sessions.ToString("N0") <span class="text-secondary">(@row.Pct%)</span></span>
-                        </div>
-                        <div class="progress rounded-pill" style="height:7px">
-                            <div class="progress-bar rounded-pill"
-                                 style="width:@barW;background:#3b82f6"></div>
-                        </div>
+                                <span class="badge-status @statusClass">@o.Status</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@* =============================================
+   Orders Analytics — Cart Abandonment Section
+   ============================================= *@
+<div class="container-fluid px-4 mt-2 mb-5">
+    <div class="table-container shadow-sm">
+
+        @* Section Header *@
+        <div class="px-4 py-3 border-bottom d-flex align-items-center justify-content-between">
+            <div class="fw-bold" style="color:var(--adm-sidebar)">
+                <i class="bi bi-cart-x me-2"></i>Orders Analytics
+                <span class="ms-2 text-muted fw-normal" style="font-size:.8rem">— Cart Abandonment &amp; Conversion</span>
+            </div>
+            <span class="badge rounded-pill bg-warning text-dark" style="font-size:.72rem">
+                Last @Model.Days days
+            </span>
+        </div>
+
+        @* Summary Strip *@
+        @if (Model.CartAbandonment.Any())
+        {
+            var totalAdded     = Model.CartAbandonment.Sum(r => r.AddedToCart);
+            var totalCheckout  = Model.CartAbandonment.Sum(r => r.ProceededToCheckout);
+            var totalAbandoned = Model.CartAbandonment.Sum(r => r.AbandonedCount);
+            var overallRate    = totalAdded == 0 ? 0.0 : Math.Round((double)totalCheckout / totalAdded * 100, 1);
+
+            <div class="row g-0 border-bottom">
+                <div class="col-6 col-md-3 abandonment-summary-cell px-4 py-3">
+                    <div class="text-muted small mb-1">Total Added to Cart</div>
+                    <div class="fw-bold" style="font-size:1.3rem;color:var(--zs-primary)">@totalAdded.ToString("N0")</div>
+                </div>
+                <div class="col-6 col-md-3 abandonment-summary-cell px-4 py-3">
+                    <div class="text-muted small mb-1">Proceeded to Checkout</div>
+                    <div class="fw-bold" style="font-size:1.3rem;color:#0d6efd">@totalCheckout.ToString("N0")</div>
+                </div>
+                <div class="col-6 col-md-3 abandonment-summary-cell px-4 py-3">
+                    <div class="text-muted small mb-1">Abandoned Carts</div>
+                    <div class="fw-bold" style="font-size:1.3rem;color:#dc3545">@totalAbandoned.ToString("N0")</div>
+                </div>
+                <div class="col-6 col-md-3 px-4 py-3">
+                    <div class="text-muted small mb-1">Overall Conversion</div>
+                    <div class="fw-bold" style="font-size:1.3rem;color:#198754">@overallRate%</div>
+                </div>
+            </div>
+        }
+
+        @* Data Table *@
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Product</th>
+                        <th class="text-center">Total Orders</th>
+                        <th class="text-center">Added to Cart</th>
+                        <th class="text-center">Went to Checkout</th>
+                        <th class="text-center">Abandoned</th>
+                        <th class="text-center">Conversion Rate</th>
+                        <th class="pe-4">Performance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.CartAbandonment.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-5">
+                                <i class="bi bi-inbox fs-4 d-block mb-2"></i>
+                                No cart events found for this period.
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var row in Model.CartAbandonment)
+                    {
+                        var convColor = row.ConversionRate >= 50 ? "#198754"
+                                      : row.ConversionRate >= 25 ? "#e6a817"
+                                      : "#dc3545";
+                        <tr>
+                            <td class="ps-4 fw-semibold">@row.ProductName</td>
+                            <td class="text-center">
+                                <span class="badge rounded-pill" style="background:#f0f4ff;color:#3730a3;font-size:.8rem;padding:.35rem .75rem;">
+                                    📦 @row.TotalOrders
+                                </span>
+                            </td>
+
+                            <td class="text-center">
+                                <span class="badge rounded-pill" style="background:#e8f4fd;color:#0d6efd;font-size:.8rem;padding:.35rem .75rem;">
+                                    🛒 @row.AddedToCart
+                                </span>
+                            </td>
+
+                            <td class="text-center">
+                                <span class="badge rounded-pill" style="background:#d4edda;color:#155724;font-size:.8rem;padding:.35rem .75rem;">
+                                    ✅ @row.ProceededToCheckout
+                                </span>
+                            </td>
+
+                            <td class="text-center">
+                                <span class="badge rounded-pill" style="background:#f8d7da;color:#721c24;font-size:.8rem;padding:.35rem .75rem;">
+                                    ❌ @row.AbandonedCount
+                                </span>
+                            </td>
+
+                            <td class="text-center fw-bold" style="color:@convColor">
+                                @row.ConversionRate%
+                            </td>
+
+                            <td class="pe-4" style="min-width:130px">
+                                <div class="conv-bar-track">
+                                    <div class="conv-bar-fill" style="width:@((int)Math.Min(row.ConversionRate, 100))%;background:@convColor;"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    const API_BASE = "@Model.ApiBaseUrl";
+    const API_KEY  = "@Model.ApiKey";
+    let currentPeriod = "0day";
+
+    const productMap  = @Html.Raw(Json.Serialize(Model.ProductNames));
+    const categoryMap = @Html.Raw(Json.Serialize(Model.CategoryNames));
+
+    function fmt(n) {
+        if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
+        if (n >= 1_000)     return (n / 1_000).toFixed(1) + "K";
+        return n?.toString() ?? "0";
+    }
+
+    function fmtDuration(seconds) {
+        if (!seconds || seconds <= 0) return "0s";
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return m > 0 ? `${m}m ${s}s` : `${s}s`;
+    }
+
+    async function apiFetch(view, noPeriod = false) {
+        const headers = {};
+        if (API_KEY) headers["X-API-Key"] = API_KEY;
+        const url = noPeriod
+            ? `${API_BASE}?view=${view}`
+            : `${API_BASE}?period=${currentPeriod}&view=${view}`;
+        const res = await fetch(url, { headers });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }
+
+    function renderExpandedList(containerId, items, colorClass = "") {
+        const el = document.getElementById(containerId);
+        if (!items || items.length === 0) {
+            el.innerHTML = `<div style="color:var(--muted);font-size:.8rem;padding:1rem 0;text-align:center;">No data</div>`;
+            return;
+        }
+        const max = items[0].views || 1;
+
+        el.innerHTML = items.slice(0, 8).map(item => {
+            let label = item.name || "Unknown";
+            let displayLabel = label;
+
+            if (label.includes("/Products/Detail/")) {
+                const id = label.split('/').pop();
+                const name = productMap[id] || ("Product " + id);
+                const slug = name.replace(/\s+/g, '-').toLowerCase();
+                displayLabel = `<a href="/Products/${id}/${slug}" class="text-decoration-none" style="color:var(--zs-primary);font-weight:600;">${name}</a>`;
+            } else if (label.includes("/Categories/")) {
+                const id = label.split('/').pop();
+                const name = categoryMap[id] || ("Category " + id);
+                const slug = name.replace(/\s+/g, '-').toLowerCase();
+                displayLabel = `<a href="/Categories/${id}/${slug}" class="text-decoration-none" style="color:var(--zs-primary);font-weight:600;">${name}</a>`;
+            }
+
+            return `
+                <div class="bar-item">
+                    <div class="bar-label">
+                        <span>${displayLabel}</span>
+                        <span class="bar-count" style="display:flex;gap:8px;">
+                            <span title="Visitors">👤 ${fmt(item.visitors)}</span>
+                            <span title="Visits">🚶 ${fmt(item.visits)}</span>
+                            <span title="Views">👁 ${fmt(item.views)}</span>
+                        </span>
                     </div>
-                }
-            </div>
-        </div>
-    </div>
-</div>
+                    <div class="bar-track">
+                        <div class="bar-fill ${colorClass}" style="width:${Math.round((item.views / max) * 100)}%"></div>
+                    </div>
+                </div>`;
+        }).join("");
+    }
 
-@* ── Product Analytics ────────────────────────────────────────────────── *@
-<div class="card border-0 shadow-sm rounded-3 mb-4">
-    <div class="d-flex justify-content-between align-items-center px-4 pt-4 pb-2">
-        <h5 class="fw-bold mb-0" style="color:var(--zs-primary)">
-            <i class="bi bi-box-seam me-2 text-accent"></i>Product Performance
-        </h5>
-        <span class="text-muted small">Top 10 by revenue</span>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size:.86rem">
-            <thead class="table-light">
-                <tr>
-                    <th class="ps-4">Product</th>
-                    <th class="text-center">Views</th>
-                    <th class="text-center">Add to Cart</th>
-                    <th class="text-center">Units Sold</th>
-                    <th class="text-end">Revenue</th>
-                    <th class="text-center">Sell-Through</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var p in Model.TopProducts)
-                {
-                    var str = (double)p.SellThroughRate;
-                    var strColor = str >= 0.7 ? "#16a34a" : str >= 0.4 ? "#d97706" : "#dc2626";
-                    <tr>
-                        <td class="ps-4 fw-semibold">@p.ProductName</td>
-                        <td class="text-center">@p.TotalViews.ToString("N0")</td>
-                        <td class="text-center">@p.AddToCartCount.ToString("N0")</td>
-                        <td class="text-center">@p.UnitsSold.ToString("N0")</td>
-                        <td class="text-end fw-semibold">EGP @p.Revenue.ToString("N0")</td>
-                        <td class="text-center">
-                            <span class="fw-bold" style="color:@strColor">@p.SellThroughPct</span>
-                        </td>
-                    </tr>
-                }
-                @if (!Model.TopProducts.Any())
-                {
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-4">
-                            No product data yet. Snapshots run every hour.
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
+    async function loadLive() {
+        try {
+            const data = await apiFetch("live", true);
+            document.getElementById("statLive").textContent = fmt(data.active ?? 0);
+        } catch { document.getElementById("statLive").textContent = "—"; }
+    }
 
-@* ── Top Pages + Recent Orders ────────────────────────────────────────── *@
-<div class="row g-3 mb-4">
-    <div class="col-md-5">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="px-4 pt-4 pb-2 fw-bold" style="color:var(--zs-primary)">
-                <i class="bi bi-bar-chart me-2 text-accent"></i>Top Pages
-            </div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" style="font-size:.85rem">
-                    <thead class="table-light">
-                        <tr>
-                            <th class="ps-4">#</th>
-                            <th>Page</th>
-                            <th class="text-end pe-4">Views</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @{
-                            int rank = 1;
-                        }
-                        @foreach (var (name, views) in Model.TopPages)
-                        {
-                            <tr>
-                                <td class="ps-4 text-muted">@rank++</td>
-                                <td class="fw-semibold" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                                    @name
-                                </td>
-                                <td class="text-end pe-4">@views.ToString("N0")</td>
-                            </tr>
-                        }
-                        @if (!Model.TopPages.Any())
-                        {
-                            <tr>
-                                <td colspan="3" class="text-center text-muted py-3">No data yet</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+    async function loadSummary() {
+        const data = await apiFetch("summary");
+        document.getElementById("statViews").textContent    = fmt(data.views);
+        document.getElementById("statVisits").textContent   = fmt(data.visits);
+        document.getElementById("statVisitors").textContent = fmt(data.visitors);
+        document.getElementById("statDuration").textContent = fmtDuration(data.visitDuration);
+        document.getElementById("statViewsSub").textContent = data.bounceRate > 0 ? `${data.bounceRate}% bounce` : "";
+    }
 
-    <div class="col-md-7">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="px-4 pt-4 pb-2 fw-bold" style="color:var(--zs-primary)">
-                <i class="bi bi-clock-history me-2 text-accent"></i>Recent Orders
-            </div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" style="font-size:.85rem">
-                    <thead class="table-light">
-                        <tr>
-                            <th class="ps-4">Order</th>
-                            <th>Customer</th>
-                            <th class="text-end">Total</th>
-                            <th class="text-center pe-4">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var o in Model.RecentOrders)
-                        {
-                            var badge = o.Status switch
-                            {
-                                ZamaneStore.Modules.Orders.Models.OrderStatus.Pending => "background:#fef3c7;color:#92400e",
-                                ZamaneStore.Modules.Orders.Models.OrderStatus.Confirmed => "background:#dbeafe;color:#1e40af",
-                                ZamaneStore.Modules.Orders.Models.OrderStatus.Shipped => "background:#ede9fe;color:#5b21b6",
-                                ZamaneStore.Modules.Orders.Models.OrderStatus.Delivered => "background:#d1fae5;color:#065f46",
-                                ZamaneStore.Modules.Orders.Models.OrderStatus.Cancelled => "background:#fee2e2;color:#991b1b",
-                                _ => "background:#f3f4f6;color:#374151"
-                            };
-                            <tr>
-                                <td class="ps-4 fw-semibold">#@o.Id</td>
-                                <td>
-                                    @o.Customer.FullName
-                                    <div class="text-muted" style="font-size:.75rem">@o.CreatedAt.ToString("dd MMM")</div>
-                                </td>
-                                <td class="text-end fw-semibold">EGP @o.TotalAmount.ToString("N0")</td>
-                                <td class="text-center pe-4">
-                                    <span class="badge rounded-pill px-2"
-                                          style="@badge;font-size:.73rem">@o.Status</span>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</div>
+    async function loadDetails() {
+        ["listPages","listRegions","listOS","listBrowsers","listDevices","listReferrers"]
+            .forEach(id => document.getElementById(id).innerHTML =
+                `<div class="dash-loading"><div class="spinner"></div> loading...</div>`);
+
+        const [pages, regions, os, browsers, devices, referrers] = await Promise.allSettled([
+            apiFetch("path"),
+            apiFetch("region"),
+            apiFetch("os"),
+            apiFetch("browser"),
+            apiFetch("device"),
+            apiFetch("referrer"),
+        ]);
+
+        if (pages.status     === "fulfilled") renderExpandedList("listPages",     pages.value.items,     "");
+        if (regions.status   === "fulfilled") renderExpandedList("listRegions",   regions.value.items,   "c2");
+        if (os.status        === "fulfilled") renderExpandedList("listOS",        os.value.items,        "c3");
+        if (browsers.status  === "fulfilled") renderExpandedList("listBrowsers",  browsers.value.items,  "c4");
+        if (devices.status   === "fulfilled") renderExpandedList("listDevices",   devices.value.items,   "");
+        if (referrers.status === "fulfilled") renderExpandedList("listReferrers", referrers.value.items, "c2");
+    }
+
+    async function loadAll() {
+        document.getElementById("errorBanner").style.display = "none";
+        try {
+            await Promise.all([loadLive(), loadSummary(), loadDetails()]);
+            document.getElementById("lastUpdated").textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+        } catch (err) {
+            document.getElementById("errorBanner").style.display = "block";
+        }
+    }
+
+    function refreshData() { loadAll(); }
+
+    document.getElementById("periodBar").addEventListener("click", e => {
+        const btn = e.target.closest(".period-btn");
+        if (!btn) return;
+        document.querySelectorAll(".period-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentPeriod = btn.dataset.period;
+        loadAll();
+    });
+
+    loadAll();
+    setInterval(loadAll, 60_000);
+    setInterval(loadLive, 30_000);
+</script>

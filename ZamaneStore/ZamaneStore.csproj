@@ -8,8 +8,8 @@
 
 	<ItemGroup>
 		<!-- EF Core + SQLite (lightweight, file-based, perfect for 512MB) -->
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.0" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.0" PrivateAssets="all" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.26" />
 
 		<!-- Image compression -->
 		<PackageReference Include="SixLabors.ImageSharp" Version="3.1.4" />

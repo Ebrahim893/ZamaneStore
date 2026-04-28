@@ -2,9 +2,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using ZamaneStore.Data;
-using ZamaneStore.Modules.Analytics.Models;
 using ZamaneStore.Modules.Orders.Models;
+using ZamaneStore.Modules.Analytics.Models;
 
 namespace ZamaneStore.Pages.Admin;
 
@@ -12,293 +13,140 @@ namespace ZamaneStore.Pages.Admin;
 public class DashboardModel : PageModel
 {
     private readonly AppDbContext _db;
-    public DashboardModel(AppDbContext db) => _db = db;
+    private readonly IConfiguration _config;
 
-    // ── Date range ────────────────────────────────────────────────────────
+    // الحالات التي تعتبر مبيعات فعلية وتدخل في الحسابات المالية
+    private readonly List<OrderStatus> ValidSalesStatuses = new()
+    {
+        OrderStatus.Confirmed,
+        OrderStatus.Shipped,
+        OrderStatus.Delivered
+    };
+
+    public DashboardModel(AppDbContext db, IConfiguration config)
+    {
+        _db = db;
+        _config = config;
+    }
+
+    public string ApiBaseUrl { get; private set; } = string.Empty;
+    public string ApiKey { get; private set; } = string.Empty;
+
+    public Dictionary<int, string> ProductNames { get; set; } = new();
+    public Dictionary<int, string> CategoryNames { get; set; } = new();
+
     [BindProperty(SupportsGet = true)]
     public int Days { get; set; } = 30;
 
-    // ── Financial KPIs ────────────────────────────────────────────────────
+    // Financial KPIs
     public decimal GrossSales { get; private set; }
     public decimal NetSales { get; private set; }
     public decimal ShippingRevenue { get; private set; }
     public decimal AverageOrderValue { get; private set; }
+
+    // Order Counts
     public int TotalOrders { get; private set; }
     public int PendingOrders { get; private set; }
+    public int ConfirmedOrders { get; private set; }
+    public int ShippedOrders { get; private set; }
+    public int DeliveredOrders { get; private set; }
 
-    // ── Traffic KPIs ──────────────────────────────────────────────────────
-    public int TotalSessions { get; private set; }
-    public int UniqueVisitors { get; private set; }
-    public int TotalPageViews { get; private set; }
-
-    // ── Funnel ────────────────────────────────────────────────────────────
-    public int FunnelSessions { get; private set; }
-    public int FunnelAddToCart { get; private set; }
-    public int FunnelCheckoutStarted { get; private set; }
-    public int FunnelCheckoutCompleted { get; private set; }
-    public double RateAtcFromSessions { get; private set; }
-    public double RateCheckoutFromAtc { get; private set; }
-    public double RateCompletedFromCheckout { get; private set; }
-
-    // ── Device breakdown ──────────────────────────────────────────────────
-    public int MobileVisitors { get; private set; }
-    public int DesktopVisitors { get; private set; }
-    public int TabletVisitors { get; private set; }
-
-    // ── Geo ───────────────────────────────────────────────────────────────
-    public List<GeoRow> TopCountries { get; private set; } = new();
-    public List<GeoRow> TopCities { get; private set; } = new();
-
-    // ── Top pages ─────────────────────────────────────────────────────────
-    public List<(string PageName, int Views)> TopPages { get; private set; } = new();
-
-    // ── Top referrers ─────────────────────────────────────────────────────
-    public List<(string Domain, int Sessions)> TopReferrers { get; private set; } = new();
-
-    // ── Daily trend ───────────────────────────────────────────────────────
-    public List<(string Date, int Sessions, decimal Revenue)> DailyTrend
-    { get; private set; } = new();
-
-    // ── Product analytics ─────────────────────────────────────────────────
+    public List<(string Date, decimal Revenue)> DailyTrend { get; private set; } = new();
     public List<ProductAnalyticsRow> TopProducts { get; private set; } = new();
-
-    // ── Recent orders ─────────────────────────────────────────────────────
     public List<Order> RecentOrders { get; private set; } = new();
 
-    // ─────────────────────────────────────────────────────────────────────
+    // Orders Analytics — Cart Abandonment
+    public List<CartAbandonmentRow> CartAbandonment { get; private set; } = new();
+
     public async Task OnGetAsync()
     {
+        ApiBaseUrl = _config["Analytics:ApiBaseUrl"] ?? string.Empty;
+        ApiKey = _config["Analytics:ApiKey"] ?? string.Empty;
+
+        ProductNames = await _db.Products.ToDictionaryAsync(p => p.Id, p => p.Name);
+        CategoryNames = await _db.Categories.ToDictionaryAsync(c => c.Id, c => c.Name);
+
         var since = DateTime.UtcNow.Date.AddDays(-Days);
 
         await LoadFinancialKpisAsync(since);
-        await LoadTrafficAndFunnelAsync(since);
-        await LoadGeoAsync(since);
-        await LoadTopPagesAsync(since);
-        await LoadTopReferrersAsync(since);
         await LoadDailyTrendAsync(since);
         await LoadProductAnalyticsAsync(since);
         await LoadRecentOrdersAsync();
+        await LoadCartAbandonmentAsync(since);   // ← NEW
     }
 
     private async Task LoadFinancialKpisAsync(DateTime since)
     {
-        var orders = await _db.Orders
+        // جلب البيانات المالية (للطلبات المؤكدة، المشحونة، والموصلة)
+        var validOrders = await _db.Orders
             .AsNoTracking()
-            .Where(o => o.CreatedAt >= since && o.Status != OrderStatus.Cancelled)
-            .Select(o => new { o.SubTotal, o.ShippingCost, o.TotalAmount, o.Status })
+            .Where(o => o.CreatedAt >= since && ValidSalesStatuses.Contains(o.Status))
+            .Select(o => new { o.SubTotal, o.ShippingCost, o.Status })
             .ToListAsync();
 
-        var allOrders = await _db.Orders
+        // جلب جميع الطلبات (غير الملغاة) لحساب الأعداد
+        var allActiveOrders = await _db.Orders
             .AsNoTracking()
-            .Where(o => o.CreatedAt >= since)
+            .Where(o => o.CreatedAt >= since && o.Status != OrderStatus.Cancelled)
             .Select(o => new { o.Status })
             .ToListAsync();
 
-        TotalOrders = allOrders.Count(o => o.Status != OrderStatus.Cancelled);
-        PendingOrders = allOrders.Count(o => o.Status == OrderStatus.Pending);
-        GrossSales = orders.Sum(o => o.SubTotal);
-        ShippingRevenue = orders.Sum(o => o.ShippingCost);
-        NetSales = GrossSales;
-        AverageOrderValue = TotalOrders > 0 ? GrossSales / TotalOrders : 0;
-    }
+        // حساب الأعداد
+        TotalOrders = allActiveOrders.Count;
+        PendingOrders = allActiveOrders.Count(o => o.Status == OrderStatus.Pending);
+        ConfirmedOrders = allActiveOrders.Count(o => o.Status == OrderStatus.Confirmed);
+        ShippedOrders = allActiveOrders.Count(o => o.Status == OrderStatus.Shipped);
+        DeliveredOrders = allActiveOrders.Count(o => o.Status == OrderStatus.Delivered);
 
-    private async Task LoadTrafficAndFunnelAsync(DateTime since)
-    {
-        var events = await _db.Set<AnalyticsEvent>()
-            .AsNoTracking()
-            .Where(e => e.Timestamp >= since)
-            .Select(e => new { e.SessionId, e.EventType })
-            .ToListAsync();
+        // الحسابات المالية
+        GrossSales = validOrders.Sum(o => o.SubTotal);
+        NetSales = validOrders.Where(o => o.Status == OrderStatus.Delivered).Sum(o => o.SubTotal);
+        ShippingRevenue = validOrders.Sum(o => o.ShippingCost);
 
-        var sessions = await _db.Set<AnalyticsSession>()
-            .AsNoTracking()
-            .Where(s => s.FirstSeenAt >= since)
-            .Select(s => new { s.SessionId, s.DeviceType })
-            .ToListAsync();
-
-        TotalSessions = sessions.Count;
-        UniqueVisitors = sessions.Select(s => s.SessionId).Distinct().Count();
-
-        TotalPageViews = events.Count(e =>
-            e.EventType == AnalyticsEventType.PageView ||
-            e.EventType == AnalyticsEventType.ProductView ||
-            e.EventType == AnalyticsEventType.CartViewed ||
-            e.EventType == AnalyticsEventType.CheckoutStarted);
-
-        FunnelSessions = TotalSessions;
-        FunnelAddToCart = events.Where(e => e.EventType == AnalyticsEventType.AddToCart).Select(e => e.SessionId).Distinct().Count();
-        FunnelCheckoutStarted = events.Where(e => e.EventType == AnalyticsEventType.CheckoutStarted).Select(e => e.SessionId).Distinct().Count();
-        FunnelCheckoutCompleted = events.Where(e => e.EventType == AnalyticsEventType.CheckoutCompleted).Select(e => e.SessionId).Distinct().Count();
-
-        RateAtcFromSessions = Pct(FunnelAddToCart, FunnelSessions);
-        RateCheckoutFromAtc = Pct(FunnelCheckoutStarted, FunnelAddToCart);
-        RateCompletedFromCheckout = Pct(FunnelCheckoutCompleted, FunnelCheckoutStarted);
-
-        MobileVisitors = sessions.Count(s => s.DeviceType == "Mobile");
-        DesktopVisitors = sessions.Count(s => s.DeviceType == "Desktop");
-        TabletVisitors = sessions.Count(s => s.DeviceType == "Tablet");
-    }
-
-    private async Task LoadGeoAsync(DateTime since)
-    {
-        var geoSessions = await _db.Set<AnalyticsSession>()
-            .AsNoTracking()
-            .Where(s => s.FirstSeenAt >= since)
-            .Select(s => new { s.Country, s.City })
-            .ToListAsync();
-
-        var withCountry = geoSessions.Where(s => !string.IsNullOrEmpty(s.Country)).ToList();
-        var totalGeo = withCountry.Count;
-
-        TopCountries = withCountry
-            .GroupBy(s => s.Country!)
-            .Select(g => new GeoRow
-            {
-                Name = g.Key == "Local" ? "🖥 Local / Dev" : g.Key,
-                Sessions = g.Count(),
-                Pct = totalGeo > 0 ? Math.Round((double)g.Count() / totalGeo * 100, 1) : 0
-            })
-            .OrderByDescending(r => r.Sessions)
-            .Take(10)
-            .ToList();
-
-        var withCity = geoSessions.Where(s => !string.IsNullOrEmpty(s.City)).ToList();
-        var totalCity = withCity.Count;
-
-        TopCities = withCity
-            .GroupBy(s => new { s.City, s.Country })
-            .Select(g => new GeoRow
-            {
-                Name = g.Key.City == "Local" ? "🖥 Local / Dev" : g.Key.City!,
-                Country = g.Key.Country == "Local" ? null : g.Key.Country,
-                Sessions = g.Count(),
-                Pct = totalCity > 0 ? Math.Round((double)g.Count() / totalCity * 100, 1) : 0
-            })
-            .OrderByDescending(r => r.Sessions)
-            .Take(10)
-            .ToList();
-    }
-
-    private async Task LoadTopPagesAsync(DateTime since)
-    {
-        var pageEvents = await _db.Set<AnalyticsEvent>()
-            .AsNoTracking()
-            .Where(e => e.Timestamp >= since &&
-                       (e.EventType == AnalyticsEventType.PageView ||
-                        e.EventType == AnalyticsEventType.ProductView ||
-                        e.EventType == AnalyticsEventType.CartViewed ||
-                        e.EventType == AnalyticsEventType.CheckoutStarted))
-            .Select(e => new { e.PageName, e.Path })
-            .ToListAsync();
-
-        TopPages = pageEvents
-            .GroupBy(e => e.PageName ?? e.Path)
-            .Select(g => (g.Key ?? "Unknown", g.Count()))
-            .OrderByDescending(x => x.Item2)
-            .Take(10)
-            .ToList();
-    }
-
-    private async Task LoadTopReferrersAsync(DateTime since)
-    {
-        var sessionRefs = await _db.Set<AnalyticsSession>()
-            .AsNoTracking()
-            .Where(s => s.FirstSeenAt >= since && s.ReferrerDomain != null)
-            .Select(s => s.ReferrerDomain!)
-            .ToListAsync();
-
-        TopReferrers = sessionRefs
-            .GroupBy(r => r)
-            .Select(g => (g.Key, g.Count()))
-            .OrderByDescending(x => x.Item2)
-            .Take(8)
-            .ToList();
+        var confirmedCount = validOrders.Count(o => o.Status == OrderStatus.Confirmed);
+        AverageOrderValue = confirmedCount > 0 ? NetSales / confirmedCount : 0;
     }
 
     private async Task LoadDailyTrendAsync(DateTime since)
     {
         var sinceStr = since.ToString("yyyy-MM-dd");
-
         var snapshots = await _db.Set<AnalyticsDailySnapshot>()
             .AsNoTracking()
             .Where(s => string.Compare(s.SnapshotDate, sinceStr) >= 0)
             .OrderBy(s => s.SnapshotDate)
-            .Select(s => new { s.SnapshotDate, s.TotalSessions, s.GrossSales })
+            .Select(s => new { s.SnapshotDate, s.GrossSales })
             .ToListAsync();
 
         DailyTrend = snapshots
-            .Select(s => (s.SnapshotDate, s.TotalSessions, s.GrossSales))
+            .Select(s => (s.SnapshotDate, s.GrossSales))
             .ToList();
     }
 
     private async Task LoadProductAnalyticsAsync(DateTime since)
     {
-        var sinceStr = since.ToString("yyyy-MM-dd");
-
-        var stats = await _db.Set<AnalyticsProductStats>()
+        var rawOrderItems = await _db.OrderItems
             .AsNoTracking()
-            .Where(s => string.Compare(s.SnapshotDate, sinceStr) >= 0)
+            .Where(oi => oi.Order.CreatedAt >= since && ValidSalesStatuses.Contains(oi.Order.Status))
+            .Select(oi => new {
+                oi.ProductId,
+                ProductName = oi.Product.Name,
+                oi.Quantity,
+                oi.UnitPrice
+            })
             .ToListAsync();
 
-        if (stats.Any())
-        {
-            TopProducts = stats
-                .GroupBy(s => new { s.ProductId, s.ProductName })
-                .Select(g => new ProductAnalyticsRow
-                {
-                    ProductId = g.Key.ProductId,
-                    ProductName = g.Key.ProductName,
-                    TotalViews = g.Sum(s => s.Views),
-                    AddToCartCount = g.Sum(s => s.AddToCartCount),
-                    UnitsSold = g.Sum(s => s.UnitsSold),
-                    Revenue = g.Sum(s => s.Revenue),
-                    SellThroughRate = g.OrderByDescending(s => s.SnapshotDate)
-                                        .Select(s => s.SellThroughRate)
-                                        .FirstOrDefault()
-                })
-                .OrderByDescending(r => r.Revenue)
-                .Take(10)
-                .ToList();
-        }
-        else
-        {
-            // FIX: تم سحب البيانات للذاكرة أولاً قبل إجراء الـ GroupBy والـ Sum
-            // لتجنب خطأ الـ SQLite مع الـ Decimal
-            var rawOrderItems = await _db.OrderItems
-                .AsNoTracking()
-                .Where(oi => oi.Order.CreatedAt >= since && oi.Order.Status != OrderStatus.Cancelled)
-                .Select(oi => new {
-                    oi.ProductId,
-                    ProductName = oi.Product.Name,
-                    oi.Quantity,
-                    oi.UnitPrice
-                })
-                .ToListAsync();
-
-            var soldItems = rawOrderItems
-                .GroupBy(oi => new { oi.ProductId, oi.ProductName })
-                .Select(g => new
-                {
-                    g.Key.ProductId,
-                    g.Key.ProductName,
-                    UnitsSold = g.Sum(oi => oi.Quantity),
-                    Revenue = g.Sum(oi => oi.UnitPrice * oi.Quantity)
-                })
-                .OrderByDescending(g => g.Revenue)
-                .Take(10)
-                .ToList();
-
-            TopProducts = soldItems.Select(s => new ProductAnalyticsRow
+        TopProducts = rawOrderItems
+            .GroupBy(oi => new { oi.ProductId, oi.ProductName })
+            .Select(g => new ProductAnalyticsRow
             {
-                ProductId = s.ProductId,
-                ProductName = s.ProductName,
-                TotalViews = 0,
-                AddToCartCount = 0,
-                UnitsSold = s.UnitsSold,
-                Revenue = s.Revenue,
-                SellThroughRate = 0
-            }).ToList();
-        }
+                ProductId = g.Key.ProductId,
+                ProductName = g.Key.ProductName,
+                UnitsSold = g.Sum(oi => oi.Quantity),
+                Revenue = g.Sum(oi => oi.UnitPrice * oi.Quantity)
+            })
+            .OrderByDescending(r => r.Revenue)
+            .Take(10)
+            .ToList();
     }
 
     private async Task LoadRecentOrdersAsync()
@@ -311,26 +159,76 @@ public class DashboardModel : PageModel
             .ToListAsync();
     }
 
-    private static double Pct(int numerator, int denominator)
-        => denominator > 0 ? Math.Round((double)numerator / denominator * 100, 1) : 0;
+    /// <summary>
+    /// Loads cart abandonment and conversion data from AnalyticsEvents.
+    /// Equivalent to:
+    ///   SELECT ProductName,
+    ///          COUNT(CASE WHEN EventType='AddToCart'        THEN 1 END) AS AddedToCart,
+    ///          COUNT(CASE WHEN EventType='CheckoutStarted'  THEN 1 END) AS ProceededToCheckout,
+    ///          (AddedToCart - ProceededToCheckout)                      AS AbandonedCount,
+    ///          (ProceededToCheckout / AddedToCart) * 100               AS ConversionRate
+    ///   FROM AnalyticsEvents
+    ///   WHERE EventType IN ('AddToCart','CheckoutStarted')
+    ///   GROUP BY ProductName
+    ///   ORDER BY AddedToCart DESC
+    /// </summary>
+    private async Task LoadCartAbandonmentAsync(DateTime since)
+    {
+        // Cart events
+        var events = await _db.Set<AnalyticsEvent>()
+            .AsNoTracking()
+            .Where(e => e.Timestamp >= since &&
+                        (e.EventType == "AddToCart" || e.EventType == "CheckoutStarted"))
+            .Select(e => new { e.ProductName, e.EventType })
+            .ToListAsync();
+
+        // Order counts per product
+        var orderCounts = await _db.OrderItems
+            .AsNoTracking()
+            .Where(oi => oi.Order.CreatedAt >= since && ValidSalesStatuses.Contains(oi.Order.Status))
+            .GroupBy(oi => oi.Product.Name)
+            .Select(g => new { ProductName = g.Key, TotalOrders = g.Select(oi => oi.OrderId).Distinct().Count() })
+            .ToDictionaryAsync(x => x.ProductName, x => x.TotalOrders);
+
+        CartAbandonment = events
+            .GroupBy(e => e.ProductName)
+            .Select(g =>
+            {
+                var added = g.Count(e => e.EventType == "AddToCart");
+                var checkout = g.Count(e => e.EventType == "CheckoutStarted");
+                var name = g.Key ?? "Unknown";
+                return new CartAbandonmentRow
+                {
+                    ProductName = name,
+                    TotalOrders = orderCounts.TryGetValue(name, out var cnt) ? cnt : 0,
+                    AddedToCart = added,
+                    ProceededToCheckout = checkout,
+                    AbandonedCount = added - checkout,
+                    ConversionRate = added == 0 ? 0 : Math.Round((double)checkout / added * 100, 1)
+                };
+            })
+            .OrderByDescending(r => r.AddedToCart)
+            .Take(10)
+            .ToList();
+    }
 }
+
+// ── Supporting row models ──────────────────────────────────────────────────────
 
 public class ProductAnalyticsRow
 {
     public int ProductId { get; set; }
     public string ProductName { get; set; } = string.Empty;
-    public int TotalViews { get; set; }
-    public int AddToCartCount { get; set; }
     public int UnitsSold { get; set; }
     public decimal Revenue { get; set; }
-    public decimal SellThroughRate { get; set; }
-    public string SellThroughPct => $"{SellThroughRate * 100:F0}%";
 }
 
-public class GeoRow
+public class CartAbandonmentRow
 {
-    public string Name { get; set; } = string.Empty;
-    public string? Country { get; set; }   // only used for cities
-    public int Sessions { get; set; }
-    public double Pct { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public int TotalOrders { get; set; }
+    public int AddedToCart { get; set; }
+    public int ProceededToCheckout { get; set; }
+    public int AbandonedCount { get; set; }
+    public double ConversionRate { get; set; }
 }

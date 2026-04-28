@@ -1,9 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
 using ZamaneStore.Infrastructure.Services;
-using ZamaneStore.Modules.Analytics; // ضفنا ده
-using ZamaneStore.Modules.Analytics.Middleware;
 using ZamaneStore.Modules.Shipping.Services;
+using ZamaneStore.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,19 +16,19 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AuthorizeFolder("/Admin");
 });
 
-// ── Analytics Module (السطر الجديد) ───────────────────────────────────────
-builder.Services.AddAnalyticsModule();
 
-// ── EF Core + SQLite ──────────────────────────────────────────────────────
+
+// ── EF Core +──────────────────────────────────────────────────────
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(
-        builder.Configuration.GetConnectionString("Default")
-        ?? "Data Source=zamane.db",
-        sqlite => sqlite.CommandTimeout(30)));
+    options.UseSqlServer(
+    builder.Configuration.GetConnectionString("Default"),
+    sql => sql.CommandTimeout(30)));
 
 // ── Application Services ──────────────────────────────────────────────────
 builder.Services.AddScoped<IShippingService, ShippingService>();
 builder.Services.AddScoped<IImageService, ImageService>();
+builder.Services.AddHttpClient<ZamaneStore.Services.UmamiService>();
+
 
 // ── Session ──────────────────────────────────────────────────────────────
 builder.Services.AddDistributedMemoryCache();
@@ -56,6 +55,7 @@ builder.Services.AddAuthentication("ZamaneAdminCookies")
 
 builder.Services.AddAuthorization();
 
+
 // ── Response Compression ──────────────────────────────────────────────────
 builder.Services.AddResponseCompression(opts =>
 {
@@ -68,27 +68,25 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.Name = ".ZamaneStore.AF";
     options.Cookie.SameSite = SameSiteMode.Strict;
 });
-
+builder.Services.AddScoped<ZamaneStore.Modules.Analytics.Services.IAnalyticsService,
+                     ZamaneStore.Modules.Analytics.Services.AnalyticsService>();
 var app = builder.Build();
 
 // ════════════════════════════════════════════════════════════════════════════
 // DATABASE INITIALIZATION
 // ════════════════════════════════════════════════════════════════════════════
+/*
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
+    // db.Database.Migrate(); // لا تستخدمها في الـ Production
 }
+*/
 
 // ════════════════════════════════════════════════════════════════════════════
 // MIDDLEWARE PIPELINE
 // ════════════════════════════════════════════════════════════════════════════
-
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Error");
-    app.UseHsts();
-}
+app.UseDeveloperExceptionPage();
 
 app.UseResponseCompression();
 app.UseHttpsRedirection();
@@ -104,7 +102,7 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseRouting();
 app.UseSession();
 
-app.UseAnalytics(); // الميدل وير ده بيستخدم الـ IAnalyticsService داخلياً
+
 app.UseAuthentication();
 app.UseAuthorization();
 

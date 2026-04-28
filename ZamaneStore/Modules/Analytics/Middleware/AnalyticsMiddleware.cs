@@ -257,24 +257,16 @@ public class AnalyticsMiddleware
         var idemKey = Guid.NewGuid().ToString();
 
         await db.Database.ExecuteSqlRawAsync("""
-            INSERT OR IGNORE INTO "AnalyticsEvents"
-                ("IdempotencyKey","SessionId","EventType","Path","PageName",
-                 "Timestamp","ProductId","ProductName","Quantity","OrderId","OrderValue")
-            VALUES
-                ({0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10})
-            """,
-            idemKey,
-            sid,
-            eventType,
-            path.Length > 500 ? path[..500] : path,
-            (object?)pageName ?? DBNull.Value,
-            now.ToString("o"),
-            (object?)productId ?? DBNull.Value,
-            DBNull.Value,   // ProductName — resolved from pageName above
-            DBNull.Value,   // Quantity — only for AddToCart events
-            DBNull.Value,   // OrderId — only for CheckoutCompleted events
-            DBNull.Value    // OrderValue — only for CheckoutCompleted events
-        );
+    INSERT INTO "AnalyticsEvents" 
+        ("IdempotencyKey","SessionId","EventType","Path","PageName",
+         "Timestamp","ProductId","ProductName","Quantity","OrderId","OrderValue")
+    SELECT {0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10}
+    WHERE NOT EXISTS (SELECT 1 FROM "AnalyticsEvents" WHERE "IdempotencyKey" = {0})
+    """,
+     idemKey, sid, eventType, path.Length > 500 ? path[..500] : path,
+     (object?)pageName ?? DBNull.Value, now.ToString("o"),
+     (object?)productId ?? DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value
+ );
     }
 
     // ─────────────────────────────────────────────────────────────────────

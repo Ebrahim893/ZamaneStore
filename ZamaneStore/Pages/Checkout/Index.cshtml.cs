@@ -1,11 +1,14 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Microsoft.AspNetCore.Mvc;
+﻿// AFTER:
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using ZamaneStore.Data;
 using ZamaneStore.Infrastructure.Cart;
+using ZamaneStore.Modules.Analytics.Models;
+using ZamaneStore.Modules.Analytics.Services;
 using ZamaneStore.Modules.Orders.Models;
 using ZamaneStore.Modules.Shipping.Models;
 using ZamaneStore.Modules.Shipping.Services;
+using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
 namespace ZamaneStore.Pages.Checkout;
 
@@ -13,12 +16,13 @@ public class IndexModel : PageModel
 {
     private readonly AppDbContext _db;
     private readonly IShippingService _shipping;
-    // IAnalyticsService not needed here — tracking fires on Confirmation page
+    private readonly IAnalyticsService _analytics;
 
-    public IndexModel(AppDbContext db, IShippingService shipping)
+    public IndexModel(AppDbContext db, IShippingService shipping, IAnalyticsService analytics)
     {
         _db = db;
         _shipping = shipping;
+        _analytics = analytics;
     }
 
     public List<CartItem> CartItems { get; private set; } = new();
@@ -38,6 +42,24 @@ public class IndexModel : PageModel
         ShippingRates = await _shipping.GetAllRatesAsync();
         SubTotal = CartItems.Sum(c => c.LineTotal);
         TotalAmount = SubTotal;
+
+        // ✅ ADD THIS — track each cart item as a CheckoutStarted event
+        var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
+        foreach (var item in CartItems)
+        {
+            await _analytics.TrackEventAsync(new AnalyticsEvent
+            {
+                IdempotencyKey = Guid.NewGuid().ToString(),
+                SessionId = sessionId,
+                EventType = AnalyticsEventType.CheckoutStarted,
+                Path = "/Checkout/Index",
+                PageName = "Checkout",
+                Timestamp = DateTime.UtcNow,
+                ProductId = item.ProductId,
+                ProductName = item.Name,
+                Quantity = item.Quantity
+            });
+        }
 
         return Page();
     }

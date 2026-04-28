@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.Sqlite;
+﻿
 using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
 using ZamaneStore.Modules.Analytics.Models;
@@ -110,16 +110,17 @@ public class AnalyticsService : IAnalyticsService
             // guaranteed to exist before the event insert runs.
             var now = DateTime.UtcNow;
             await _db.Database.ExecuteSqlRawAsync("""
-                INSERT OR IGNORE INTO "AnalyticsSessions"
-                    ("SessionId","FirstSeenAt","LastSeenAt","IpAddress","UserAgent",
-                     "DeviceType","Browser","Country","City","Referrer","ReferrerDomain",
-                     "UtmSource","UtmMedium","UtmCampaign")
-                VALUES ({0},{1},{2},'','','Desktop','Unknown',NULL,NULL,NULL,NULL,NULL,NULL,NULL)
-                """,
-                evt.SessionId,
-                now.ToString("o"),
-                now.ToString("o")
-            );
+    IF NOT EXISTS (SELECT 1 FROM "AnalyticsSessions" WHERE "SessionId" = {0})
+    BEGIN
+        INSERT INTO "AnalyticsSessions"
+            ("SessionId","FirstSeenAt","LastSeenAt","IpAddress","UserAgent",
+             "DeviceType","Browser","Country","City","Referrer","ReferrerDomain",
+             "UtmSource","UtmMedium","UtmCampaign")
+        VALUES ({0},{1},{2},'','','Desktop','Unknown',NULL,NULL,NULL,NULL,NULL,NULL,NULL)
+    END
+    """,
+     evt.SessionId, now.ToString("o"), now.ToString("o")
+ );
 
             // ── Check idempotency ─────────────────────────────────────────────
             var exists = await _db.AnalyticsEvents
