@@ -4,103 +4,118 @@
     ViewData["Title"] = "Order Confirmed";
 }
 
-<div class="container py-5" style="max-width:680px">
+@section Head {
+    <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
+}
+
+<section class="checkout-page">
 
     <!-- Success Banner -->
-    <div class="text-center mb-5">
-        <div class="mb-3" style="font-size:4rem;line-height:1">🎉</div>
-        <h2 class="fw-bold" style="color:var(--zs-primary)">Order Confirmed!</h2>
-        <p class="text-muted mb-1">
+    <div class="confirm-banner">
+        <div class="confirm-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+        </div>
+        <h1 class="confirm-title">Order Confirmed!</h1>
+        <p class="confirm-sub">
             Thank you, <strong>@Model.Order.Customer.FullName</strong>!
             Your order has been placed successfully.
         </p>
-        <span class="badge rounded-pill px-3 py-2"
-              style="background:#d1fae5;color:#065f46;font-size:.9rem">
-            Order #@Model.Order.Id · @Model.Order.Status
-        </span>
+        <span class="confirm-badge">Order #@Model.Order.Id &nbsp;·&nbsp; @Model.Order.Status</span>
     </div>
 
-    <!-- Order Summary Card -->
-    <div class="checkout-step mb-4">
-        <h5><i class="bi bi-receipt me-2"></i>Order Details</h5>
+    <div class="confirm-layout">
 
-        @foreach (var item in Model.Order.Items)
-        {
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <div class="d-flex align-items-center gap-2">
-                    <img src="@(item.Product?.ImagePath ?? "/images/no-image.webp")"
-                         alt="@item.Product?.Name"
-                         class="rounded-2"
-                         style="width:48px;height:48px;object-fit:cover" />
-                    <div>
-                        <div class="fw-semibold" style="font-size:.9rem">@item.Product?.Name</div>
-                        <small class="text-muted">Qty: @item.Quantity · EGP @item.UnitPrice.ToString("N2") each</small>
+        <!-- Order Details -->
+        <div class="checkout-block">
+            <h2 class="checkout-block-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+                Order Details
+            </h2>
+
+            <div class="checkout-summary-items">
+                @foreach (var item in Model.Order.Items)
+                {
+                    <div class="checkout-summary-item">
+                        <div class="checkout-summary-img-wrap">
+                            <img src="@(item.Product?.ImagePath ?? "/images/no-image.webp")"
+                                 alt="@item.Product?.Name" loading="lazy" />
+                        </div>
+                        <div class="checkout-summary-info">
+                            <p class="checkout-summary-name">@item.Product?.Name</p>
+                            <span class="checkout-summary-qty">Qty: @item.Quantity · EGP @item.UnitPrice.ToString("N2") each</span>
+                        </div>
+                        <p class="checkout-summary-price">EGP @((item.UnitPrice * item.Quantity).ToString("N2"))</p>
                     </div>
+                }
+            </div>
+
+            <div class="cart-summary-rows" style="margin-top:1.25rem">
+                <div class="cart-summary-row">
+                    <span>Subtotal</span>
+                    <span>EGP @Model.Order.SubTotal.ToString("N2")</span>
                 </div>
-                <div class="fw-bold">EGP @(item.UnitPrice* item.Quantity).ToString("N2")</div>
+                <div class="cart-summary-row">
+                    <span>Shipping</span>
+                    <span>@(Model.Order.ShippingCost == 0 ? "Free 🎉" : $"EGP {Model.Order.ShippingCost:N2}")</span>
+                </div>
             </div>
-        }
-
-        <hr />
-
-        <div class="d-flex justify-content-between mb-1 text-muted">
-            <span>Subtotal</span>
-            <span>EGP @Model.Order.SubTotal.ToString("N2")</span>
-        </div>
-        <div class="d-flex justify-content-between mb-1 text-muted">
-            <span>Shipping</span>
-            <span>@(Model.Order.ShippingCost == 0 ? "Free 🎉" : $"EGP {Model.Order.ShippingCost:N2}")</span>
-        </div>
-        <div class="d-flex justify-content-between fw-bold mt-2" style="font-size:1.1rem">
-            <span>Total</span>
-            <span class="text-accent">EGP @Model.Order.TotalAmount.ToString("N2")</span>
-        </div>
-    </div>
-
-    <!-- Delivery Details -->
-    <div class="checkout-step mb-4">
-        <h5><i class="bi bi-geo-alt me-2"></i>Delivery Info</h5>
-        <div class="row g-2 text-muted small">
-            <div class="col-4 fw-semibold text-dark">Name</div>
-            <div class="col-8">@Model.Order.Customer.FullName</div>
-            <div class="col-4 fw-semibold text-dark">WhatsApp</div>
-            <div class="col-8">@Model.Order.Customer.WhatsApp</div>
-            <div class="col-4 fw-semibold text-dark">Governorate</div>
-            <div class="col-8">@Model.Order.Customer.Governorate</div>
-            <div class="col-4 fw-semibold text-dark">Address</div>
-            <div class="col-8">@Model.Order.Customer.Address</div>
-            @if (!string.IsNullOrEmpty(Model.Order.Customer.PostalCode))
-            {
-                <div class="col-4 fw-semibold text-dark">Postal Code</div>
-                <div class="col-8">@Model.Order.Customer.PostalCode</div>
-            }
-        </div>
-    </div>
-
-    <!-- COD reminder -->
-    <div class="cod-badge mb-4 d-flex align-items-center gap-2">
-        <i class="bi bi-cash-coin text-success fs-4"></i>
-        <div>
-            <div class="fw-bold">Cash on Delivery</div>
-            <div class="small mt-1">
-                Please have <strong>EGP @Model.Order.TotalAmount.ToString("N0")</strong>
-                ready when your order arrives.
+            <div class="cart-summary-total">
+                <span>Total</span>
+                <span>EGP @Model.Order.TotalAmount.ToString("N2")</span>
             </div>
         </div>
+
+        <!-- Delivery Info -->
+        <div class="checkout-block">
+            <h2 class="checkout-block-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+                Delivery Info
+            </h2>
+            <div class="confirm-info-grid">
+                <span class="confirm-info-label">Name</span>
+                <span class="confirm-info-value">@Model.Order.Customer.FullName</span>
+
+                <span class="confirm-info-label">WhatsApp</span>
+                <span class="confirm-info-value">@Model.Order.Customer.WhatsApp</span>
+
+                <span class="confirm-info-label">Governorate</span>
+                <span class="confirm-info-value">@Model.Order.Customer.Governorate</span>
+
+                <span class="confirm-info-label">Address</span>
+                <span class="confirm-info-value">@Model.Order.Customer.Address</span>
+
+                @if (!string.IsNullOrEmpty(Model.Order.Customer.PostalCode))
+                {
+                    <span class="confirm-info-label">Postal Code</span>
+                    <span class="confirm-info-value">@Model.Order.Customer.PostalCode</span>
+                }
+            </div>
+        </div>
+
+        <!-- COD Reminder -->
+        <div class="cod-block">
+            <div class="cod-check">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+            </div>
+            <div>
+                <p class="cod-title">Cash on Delivery</p>
+                <p class="cod-sub">
+                    Please have <strong>EGP @Model.Order.TotalAmount.ToString("N0")</strong>
+                    ready when your order arrives.
+                </p>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="confirm-actions">
+            <a href="https://wa.me/201000000000?text=Hi! My order %23@Model.Order.Id has been placed."
+               class="btn-whatsapp" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" /><path d="M11.999 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.985-1.31A9.945 9.945 0 0 0 12 22c5.523 0 10-4.477 10-10S17.522 2 11.999 2z" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+                Track via WhatsApp
+            </a>
+            <a asp-page="/Products/Index" class="btn-back">← Continue Shopping</a>
+        </div>
+
     </div>
 
-    <!-- WhatsApp CTA -->
-    <div class="text-center mb-4">
-        <a href="https://wa.me/201000000000?text=Hi! My order %23@Model.Order.Id has been placed."
-           class="btn btn-success btn-lg px-4"
-           target="_blank" rel="noopener">
-            <i class="bi bi-whatsapp me-2"></i>Track via WhatsApp
-        </a>
-    </div>
-
-    <div class="text-center">
-        <a asp-page="/Products/Index" class="btn btn-outline-secondary btn-lg px-4">
-            <i class="bi bi-arrow-left me-2"></i>Continue Shopping
-        </a>
-    </div>
-</div>
+</section>

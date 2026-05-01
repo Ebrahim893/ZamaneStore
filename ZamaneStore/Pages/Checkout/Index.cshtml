@@ -4,51 +4,63 @@
     ViewData["Title"] = "Checkout";
 }
 
-<div class="container py-5">
+@section Head {
+    <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
+}
 
-    <h2 class="section-title mb-4">Secure <span>Checkout</span></h2>
+<section class="checkout-page">
 
-    <div class="row g-4">
+    <!-- Page Header -->
+    <div class="checkout-page-header">
+        <h1 class="checkout-page-title">Checkout</h1>
+        <p class="checkout-page-sub">Secure · Cash on Delivery</p>
+    </div>
 
-        <!-- ══ LEFT: Customer form ══════════════════════════════════════ -->
-        <div class="col-lg-7">
+    <div class="checkout-layout">
+
+        <!-- Left: Customer Form -->
+        <div class="checkout-form-col">
             <form method="post" id="checkoutForm">
                 @Html.AntiForgeryToken()
 
-                <!-- Personal details -->
-                <div class="checkout-step">
-                    <h5><i class="bi bi-person-fill me-2 text-accent"></i>Your Details</h5>
-                    <div class="row g-3">
+                <!-- Personal Details -->
+                <div class="checkout-block">
+                    <h2 class="checkout-block-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                        Your Details
+                    </h2>
 
-                        <div class="col-12">
-                            <label asp-for="Input.FullName" class="form-label fw-semibold"></label>
-                            <input asp-for="Input.FullName" class="form-control"
+                    <div class="field-group">
+
+                        <div class="field">
+                            <label asp-for="Input.FullName" class="field-label"></label>
+                            <input asp-for="Input.FullName" class="field-input"
                                    placeholder="e.g. Ahmed Mohamed" autocomplete="name" />
-                            <span asp-validation-for="Input.FullName" class="text-danger small"></span>
+                            <span asp-validation-for="Input.FullName" class="field-error"></span>
                         </div>
 
-                        <div class="col-md-6">
-                            <label asp-for="Input.WhatsApp" class="form-label fw-semibold">
-                                <i class="bi bi-whatsapp text-success me-1"></i>WhatsApp Number *
-                            </label>
-                            <input asp-for="Input.WhatsApp" class="form-control"
-                                   placeholder="+20 100 000 0000" type="tel"
-                                   autocomplete="tel" />
-                            <span asp-validation-for="Input.WhatsApp" class="text-danger small"></span>
+                        <div class="field-row">
+                            <div class="field">
+                                <label asp-for="Input.WhatsApp" class="field-label">
+                                    <svg viewBox="0 0 24 24" fill="currentColor" style="width:12px;height:12px;color:#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" /><path d="M11.999 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.985-1.31A9.945 9.945 0 0 0 12 22c5.523 0 10-4.477 10-10S17.522 2 11.999 2z" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+                                    WhatsApp Number *
+                                </label>
+                                <input asp-for="Input.WhatsApp" class="field-input"
+                                       placeholder="+20 100 000 0000" type="tel"
+                                       autocomplete="tel" />
+                                <span asp-validation-for="Input.WhatsApp" class="field-error"></span>
+                            </div>
+
+                            <div class="field">
+                                <label asp-for="Input.PostalCode" class="field-label"></label>
+                                <input asp-for="Input.PostalCode" class="field-input"
+                                       placeholder="Optional" />
+                            </div>
                         </div>
 
-                        <div class="col-md-6">
-                            <label asp-for="Input.PostalCode" class="form-label fw-semibold"></label>
-                            <input asp-for="Input.PostalCode" class="form-control"
-                                   placeholder="Optional" />
-                        </div>
-
-                        <div class="col-12">
-                            <label asp-for="Input.Governorate" class="form-label fw-semibold">
-                                Governorate *
-                            </label>
-                            <select asp-for="Input.Governorate" class="form-select"
-                                    id="governorateSelect">
+                        <div class="field">
+                            <label asp-for="Input.Governorate" class="field-label">Governorate *</label>
+                            <select asp-for="Input.Governorate" class="field-select" id="governorateSelect">
                                 <option value="">— Select Governorate —</option>
                                 @foreach (var rate in Model.ShippingRates)
                                 {
@@ -62,135 +74,130 @@
                                     </option>
                                 }
                             </select>
-                            <span asp-validation-for="Input.Governorate" class="text-danger small"></span>
+                            <span asp-validation-for="Input.Governorate" class="field-error"></span>
                         </div>
 
-                        <div class="col-12">
-                            <label asp-for="Input.Address" class="form-label fw-semibold"></label>
-                            <textarea asp-for="Input.Address" class="form-control" rows="3"
+                        <div class="field">
+                            <label asp-for="Input.Address" class="field-label"></label>
+                            <textarea asp-for="Input.Address" class="field-input field-textarea" rows="3"
                                       placeholder="Street, building, floor, apartment number…"
                                       autocomplete="street-address"></textarea>
-                            <span asp-validation-for="Input.Address" class="text-danger small"></span>
+                            <span asp-validation-for="Input.Address" class="field-error"></span>
                         </div>
 
-                        <div class="col-12">
-                            <label asp-for="Input.Notes" class="form-label fw-semibold">
-                                Order Notes <span class="text-muted fw-normal">(optional)</span>
+                        <div class="field">
+                            <label asp-for="Input.Notes" class="field-label">
+                                Order Notes <span class="field-label-optional">(optional)</span>
                             </label>
-                            <textarea asp-for="Input.Notes" class="form-control" rows="2"
+                            <textarea asp-for="Input.Notes" class="field-input field-textarea" rows="2"
                                       placeholder="Any special instructions for your order…"></textarea>
                         </div>
+
                     </div>
                 </div>
 
-                <!-- Payment -->
-                <div class="checkout-step">
-                    <h5><i class="bi bi-cash-coin me-2 text-success"></i>Payment Method</h5>
-                    <div class="cod-badge d-flex align-items-center gap-3">
-                        <i class="bi bi-check-circle-fill text-success fs-4"></i>
+                <!-- Payment Method -->
+                <div class="checkout-block">
+                    <h2 class="checkout-block-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="15" height="13" rx="1" /><path d="M16 8h4l3 3v5h-7V8z" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg>
+                        Payment Method
+                    </h2>
+                    <div class="cod-block">
+                        <div class="cod-check">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+                        </div>
                         <div>
-                            <div class="fw-bold">Cash on Delivery</div>
-                            <div class="small mt-1 text-muted">
-                                Pay when your order arrives at your door. No card, no hassle.
-                            </div>
+                            <p class="cod-title">Cash on Delivery</p>
+                            <p class="cod-sub">Pay when your order arrives at your door. No card, no hassle.</p>
                         </div>
                     </div>
                 </div>
 
                 <!-- Submit -->
-                <button type="submit" class="btn btn-zs-primary w-100 py-3 fw-bold"
-                        style="font-size:1.1rem">
-                    <i class="bi bi-bag-check me-2"></i>
+                <button type="submit" class="checkout-submit">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
                     Place Order — EGP <span id="btnTotal">@Model.TotalAmount.ToString("N0")</span>
                 </button>
+
             </form>
         </div>
 
-        <!-- ══ RIGHT: Order summary ════════════════════════════════════ -->
-        <div class="col-lg-5">
-            <div class="checkout-step position-sticky" style="top:80px">
-                <h5><i class="bi bi-receipt me-2"></i>Order Summary</h5>
+        <!-- Right: Order Summary -->
+        <aside class="checkout-summary">
 
-                <!-- Cart items -->
+            <h2 class="cart-summary-title">Order Summary</h2>
+
+            <!-- Cart items -->
+            <div class="checkout-summary-items">
                 @foreach (var item in Model.CartItems)
                 {
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <div class="d-flex align-items-center gap-2">
+                    <div class="checkout-summary-item">
+                        <div class="checkout-summary-img-wrap">
                             <img src="@(item.ImagePath ?? "/images/no-image.webp")"
-                                 alt="@item.Name"
-                                 class="rounded-2"
-                                 style="width:52px;height:52px;object-fit:cover" />
-                            <div>
-                                <div class="fw-semibold" style="font-size:.87rem;
-                                         display:-webkit-box;-webkit-line-clamp:2;
-                                         -webkit-box-orient:vertical;overflow:hidden;max-width:160px">
-                                    @item.Name
-                                </div>
-                                <small class="text-muted">Qty: @item.Quantity</small>
-                            </div>
+                                 alt="@item.Name" loading="lazy" />
                         </div>
-                        <div class="fw-bold text-nowrap">
-                            EGP @item.LineTotal.ToString("N0")
+                        <div class="checkout-summary-info">
+                            <p class="checkout-summary-name">@item.Name</p>
+                            <span class="checkout-summary-qty">Qty: @item.Quantity</span>
                         </div>
+                        <p class="checkout-summary-price">EGP @item.LineTotal.ToString("N0")</p>
                     </div>
                 }
+            </div>
 
-                <hr />
-
-                <!-- Totals -->
-                <div class="d-flex justify-content-between mb-2">
+            <!-- Totals -->
+            <div class="cart-summary-rows">
+                <div class="cart-summary-row">
                     <span>Subtotal</span>
                     <span>EGP @Model.SubTotal.ToString("N0")</span>
                 </div>
-                <div class="d-flex justify-content-between mb-3">
+                <div class="cart-summary-row">
                     <span>Shipping</span>
-                    <span id="shippingDisplay" class="text-muted fst-italic">
-                        Select governorate
-                    </span>
-                </div>
-                <hr />
-                <div class="d-flex justify-content-between fw-bold" style="font-size:1.15rem">
-                    <span>Total</span>
-                    <span class="text-accent" id="totalDisplay">
-                        EGP @Model.SubTotal.ToString("N0")
-                    </span>
+                    <span id="shippingDisplay" class="cart-summary-note">Select governorate</span>
                 </div>
             </div>
-        </div>
+
+            <div class="cart-summary-total">
+                <span>Total</span>
+                <span id="totalDisplay">EGP @Model.SubTotal.ToString("N0")</span>
+            </div>
+
+        </aside>
 
     </div>
-</div>
+
+</section>
 
 @section Scripts {
     <script>
         // Live shipping + total update when governorate changes
-        const subtotal  = @Model.SubTotal;
-        const select    = document.getElementById('governorateSelect');
-        const shipEl    = document.getElementById('shippingDisplay');
-        const totalEl   = document.getElementById('totalDisplay');
-        const btnTotal  = document.getElementById('btnTotal');
+        const subtotal = @Model.SubTotal;
+        const select   = document.getElementById('governorateSelect');
+        const shipEl   = document.getElementById('shippingDisplay');
+        const totalEl  = document.getElementById('totalDisplay');
+        const btnTotal = document.getElementById('btnTotal');
 
         select.addEventListener('change', () => {
             const opt  = select.options[select.selectedIndex];
-            const rate = parseFloat(opt.dataset.rate  || '0');
-            const free = parseFloat(opt.dataset.free  || '0');
+            const rate = parseFloat(opt.dataset.rate || '0');
+            const free = parseFloat(opt.dataset.free || '0');
 
             if (!select.value) {
-                shipEl.textContent  = 'Select governorate';
-                shipEl.className    = 'text-muted fst-italic';
-                totalEl.textContent = 'EGP ' + fmt(subtotal);
-                btnTotal.textContent= fmt(subtotal);
+                shipEl.textContent   = 'Select governorate';
+                shipEl.className     = 'cart-summary-note';
+                totalEl.textContent  = 'EGP ' + fmt(subtotal);
+                btnTotal.textContent = fmt(subtotal);
                 return;
             }
 
             let shipping = rate;
             if (free > 0 && subtotal >= free) shipping = 0;
 
-            shipEl.textContent  = shipping === 0 ? 'Free 🎉' : 'EGP ' + fmt(shipping);
-            shipEl.className    = shipping === 0 ? 'text-success fw-semibold' : '';
-            const total         = subtotal + shipping;
-            totalEl.textContent = 'EGP ' + fmt(total);
-            btnTotal.textContent= fmt(total);
+            shipEl.textContent   = shipping === 0 ? 'Free 🎉' : 'EGP ' + fmt(shipping);
+            shipEl.className     = shipping === 0 ? 'shipping-free' : '';
+            const total          = subtotal + shipping;
+            totalEl.textContent  = 'EGP ' + fmt(total);
+            btnTotal.textContent = fmt(total);
         });
 
         function fmt(n) {

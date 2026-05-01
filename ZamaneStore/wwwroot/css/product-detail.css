@@ -1,0 +1,468 @@
+/* =========================================
+   ZAMANÉ — product-detail.css
+   Product detail page · matches site.css palette
+   ========================================= */
+
+/* ─── PAGE WRAPPER ──────────────────────── */
+.detail-page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: calc(var(--header-h, 64px) + 3rem) 2rem 6rem;
+    min-height: 70vh;
+}
+
+/* ─── BREADCRUMB ────────────────────────── */
+.detail-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--mid, #5a4a35);
+    margin-bottom: 3rem;
+}
+
+    .detail-breadcrumb a {
+        color: var(--mid, #5a4a35);
+        transition: color 0.3s;
+    }
+
+        .detail-breadcrumb a:hover {
+            color: var(--dark, #1a1510);
+        }
+
+.bc-sep {
+    opacity: 0.4;
+}
+
+.bc-current {
+    color: var(--dark, #1a1510);
+}
+
+/* ─── TWO-COLUMN LAYOUT ─────────────────── */
+.detail-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5rem;
+    align-items: start;
+}
+
+@media (max-width: 860px) {
+    .detail-layout {
+        grid-template-columns: 1fr;
+        gap: 2.5rem;
+    }
+}
+
+/* ─── IMAGE COLUMN ──────────────────────── */
+.detail-img-wrap {
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.2);
+    position: relative;
+}
+
+    .detail-img-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.6s ease;
+        display: block;
+    }
+
+    .detail-img-wrap:hover img {
+        transform: scale(1.04);
+    }
+
+/* ─── INFO COLUMN ───────────────────────── */
+.detail-info-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.detail-name {
+    font-family: var(--font-display, 'Cormorant Garamond', serif);
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 300;
+    font-style: italic;
+    color: var(--dark, #1a1510);
+    line-height: 1.1;
+    margin-bottom: 0.75rem;
+}
+
+.detail-price {
+    font-family: var(--font-display, 'Cormorant Garamond', serif);
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    font-weight: 400;
+    color: var(--dark, #1a1510);
+    letter-spacing: 0.02em;
+    margin-bottom: 1rem;
+}
+
+/* ─── STOCK BADGE ───────────────────────── */
+.stock-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.45rem 0.9rem;
+    border-radius: 1px;
+    margin-bottom: 1.25rem;
+}
+
+    .stock-badge svg {
+        width: 13px;
+        height: 13px;
+        flex-shrink: 0;
+    }
+
+.stock-in {
+    background: rgba(39,174,96,0.12);
+    color: #1e6e3e;
+    border: 1px solid rgba(39,174,96,0.25);
+}
+
+.stock-out {
+    background: rgba(192,57,43,0.1);
+    color: #922b21;
+    border: 1px solid rgba(192,57,43,0.2);
+}
+
+/* ─── DIVIDER ───────────────────────────── */
+.detail-divider {
+    height: 1px;
+    background: rgba(0,0,0,0.1);
+    margin: 1.25rem 0;
+}
+
+/* ─── DESCRIPTION ───────────────────────── */
+.detail-description {
+    font-size: 0.8rem;
+    line-height: 1.85;
+    color: var(--mid, #5a4a35);
+    letter-spacing: 0.03em;
+    margin-bottom: 1.5rem;
+}
+    .detail-description strong {
+        display: block; /* بيخلي الكلمة البولد تاخد سطر لوحدها */
+        margin-top: 10px; /* مسافة بسيطة فوق كل عنوان */
+        
+    }
+
+/* ─── COD NOTICE ────────────────────────── */
+.detail-cod {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.03em;
+    color: var(--mid, #5a4a35);
+    background: rgba(255,255,255,0.3);
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 1px;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1.75rem;
+}
+
+    .detail-cod svg {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+        color: var(--sand, #b8a070);
+    }
+
+    .detail-cod strong {
+        color: var(--dark, #1a1510);
+    }
+
+/* ─── FORM ──────────────────────────────── */
+.detail-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    margin-bottom: 2rem;
+}
+
+.detail-qty-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    width: fit-content;
+}
+
+.detail-qty-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--mid, #5a4a35);
+}
+
+.detail-qty-input {
+    width: 80px;
+    height: 42px;
+    padding: 0 0.75rem;
+    text-align: center;
+    font-family: var(--font-body, 'Montserrat', sans-serif);
+    font-size: 0.85rem;
+    color: var(--dark, #1a1510);
+    background: transparent;
+    border: 1px solid rgba(0,0,0,0.22);
+    border-radius: 1px;
+    outline: none;
+    -moz-appearance: textfield;
+}
+
+    .detail-qty-input::-webkit-outer-spin-button,
+    .detail-qty-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    .detail-qty-input:focus {
+        border-color: var(--sand, #b8a070);
+    }
+
+/* ─── ACTION BUTTONS ────────────────────── */
+.detail-actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.btn-add-cart {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.95rem 2.2rem;
+    background: var(--dark, #1a1510);
+    color: var(--sand-light, #c9b38a);
+    font-family: var(--font-body, 'Montserrat', sans-serif);
+    font-size: 0.67rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 1px;
+    cursor: pointer;
+    transition: background 0.35s ease;
+}
+
+    .btn-add-cart svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .btn-add-cart:hover {
+        background: var(--mid, #5a4a35);
+    }
+
+.btn-back {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.95rem 1.75rem;
+    background: transparent;
+    color: var(--mid, #5a4a35);
+    font-family: var(--font-body, 'Montserrat', sans-serif);
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    border: 1px solid rgba(0,0,0,0.2);
+    border-radius: 1px;
+    transition: border-color 0.3s, color 0.3s;
+}
+
+    .btn-back:hover {
+        color: var(--dark, #1a1510);
+        border-color: rgba(0,0,0,0.45);
+    }
+
+/* ─── TRUST BADGES ──────────────────────── */
+.detail-trust {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(0,0,0,0.08);
+}
+
+.trust-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mid, #5a4a35);
+}
+
+    .trust-badge svg {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+        color: var(--sand, #b8a070);
+    }
+
+/* ─── STICKY ADD-TO-CART BAR ─────────────── */
+.sticky-cart-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--dark, #1a1510);
+    border-top: 1px solid rgba(201, 179, 138, 0.2);
+    padding: 0.85rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    z-index: 999;
+    transform: translateY(100%);
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+    .sticky-cart-bar.visible {
+        transform: translateY(0);
+    }
+
+/* Product info (name + price) */
+.sticky-cart-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sticky-cart-name {
+    font-family: var(--font-display, 'Cormorant Garamond', serif);
+    font-style: italic;
+    font-size: 0.95rem;
+    color: var(--sand-light, #c9b38a);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sticky-cart-price {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    color: rgba(201, 179, 138, 0.65);
+}
+
+/* Sticky form */
+.sticky-cart-form {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+/* Qty stepper */
+.sticky-qty {
+    display: flex;
+    align-items: center;
+    border: 1px solid rgba(201, 179, 138, 0.3);
+    border-radius: 1px;
+}
+
+.qty-btn {
+    width: 32px;
+    height: 32px;
+    background: transparent;
+    border: none;
+    color: var(--sand-light, #c9b38a);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+    .qty-btn:hover {
+        opacity: 0.7;
+    }
+
+.sticky-qty input {
+    width: 30px;
+    text-align: center;
+    background: transparent;
+    border: none;
+    color: var(--sand-light, #c9b38a);
+    font-family: var(--font-body, 'Montserrat', sans-serif);
+    font-size: 0.82rem;
+    outline: none;
+    -moz-appearance: textfield;
+    cursor: default;
+}
+
+    .sticky-qty input::-webkit-outer-spin-button,
+    .sticky-qty input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+/* Sticky submit button */
+.sticky-cart-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.4rem;
+    background: var(--sand-light, #c9b38a);
+    color: var(--dark, #1a1510);
+    font-family: var(--font-body, 'Montserrat', sans-serif);
+    font-size: 0.65rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 1px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.25s;
+}
+
+    .sticky-cart-btn:hover {
+        opacity: 0.85;
+    }
+
+/* ─── MOBILE ────────────────────────────── */
+@media (max-width: 480px) {
+    .detail-page {
+        padding-left: 1.25rem;
+        padding-right: 1.25rem;
+    }
+
+    .detail-trust {
+        gap: 1rem;
+    }
+
+    .btn-add-cart {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .btn-back {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .detail-actions {
+        flex-direction: column;
+    }
+
+    /* Sticky bar — hide name/price, full-width button */
+    .sticky-cart-bar {
+        padding: 0.75rem 1rem;
+        gap: 0.75rem;
+    }
+
+    .sticky-cart-info {
+        display: none;
+    }
+
+    .sticky-cart-btn {
+        flex: 1;
+        justify-content: center;
+    }
+}

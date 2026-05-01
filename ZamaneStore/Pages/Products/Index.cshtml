@@ -1,163 +1,306 @@
 ﻿@page
 @model ZamaneStore.Pages.Products.IndexModel
 @{
-    ViewData["Title"] = "Products";
+    ViewData["Title"] = "Catalog";
+    ViewData["Description"] = "Browse the full Zamané catalog — luxury watches delivered across Egypt.";
 }
 
-<div class="container py-5">
+<!-- ══ PAGE HEADER ═══════════════════════════════════════════════════════ -->
+<div class="zs-page-hero">
+    <h1 class="zs-page-title">Catalog</h1>
+    <p class="zs-page-sub">
+        @Model.TotalCount watch@(Model.TotalCount != 1 ? "es" : "")
+        @if (!string.IsNullOrEmpty(Model.SearchTerm))
+        {
+            <text> for "@Model.SearchTerm"</text>
+        }
+    </p>
+</div>
 
-    <!-- Header + Search -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start
-                align-items-md-center gap-3 mb-4">
-        <div>
-            <h2 class="section-title mb-1">All <span>Products</span></h2>
-            <p class="text-muted mb-0 small">
-                @Model.TotalCount product@(Model.TotalCount != 1 ? "s" : "") found
-                @if (!string.IsNullOrEmpty(Model.SearchTerm))
+<!-- ══ SEARCH BAR ════════════════════════════════════════════════════════ -->
+<div class="zs-search-bar">
+    <form method="get" class="zs-search-form" id="search-form">
+        <svg class="zs-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+        </svg>
+        <input type="search" name="q" value="@Model.SearchTerm"
+               id="search-input"
+               class="zs-search-input"
+               placeholder="Search watches…"
+               autocomplete="off" />
+        @if (!string.IsNullOrEmpty(Model.SearchTerm))
+        {
+            <a href="/Products" class="zs-search-clear" aria-label="Clear">✕</a>
+        }
+    </form>
+</div>
+
+<!-- ══ PRODUCTS GRID ═════════════════════════════════════════════════════ -->
+<div class="zs-page-body">
+    <div id="product-results-area">
+        @if (!Model.Products.Any())
+        {
+            <div class="zs-empty">
+                <p>No watches found@(Model.SearchTerm != null ? $" for \"{Model.SearchTerm}\"" : "").</p>
+                @if (Model.SearchTerm != null)
                 {
-                    <text> for "@Model.SearchTerm"</text>
+                    <a href="/Products" class="zs-text-link">Clear search</a>
                 }
-            </p>
-        </div>
-        <form method="get" class="d-flex gap-2" style="min-width:260px">
-            <input type="search" name="q" value="@Model.SearchTerm"
-                   class="form-control form-control-sm"
-                   placeholder="Search products…" />
-            <button class="btn btn-zs-dark btn-sm px-3" type="submit">
-                <i class="bi bi-search"></i>
-            </button>
-        </form>
-    </div>
-
-    @if (!Model.Products.Any())
-    {
-        <div class="text-center py-5 text-muted">
-            <i class="bi bi-search fs-1 d-block mb-3"></i>
-            <p>No products found@(Model.SearchTerm != null ? $" for \"{Model.SearchTerm}\"" : "").</p>
-            @if (Model.SearchTerm != null)
-            {
-                <a asp-page="/Products/Index" class="btn btn-outline-secondary btn-sm">
-                    Clear search
-                </a>
-            }
-        </div>
-    }
-    else
-    {
-        <div id="product-results-area" class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
-            @foreach (var product in Model.Products)
-            {
-                <div class="col">
-                    <div class="card product-card h-100">
-                        <a asp-page="/Products/Detail" asp-route-id="@product.Id">
-                            <img src="@(product.ImagePath ?? "/images/no-image.webp")"
-                                 alt="@product.Name"
-                                 class="card-img-top"
-                                 loading="lazy" />
-                        </a>
-                        @if (product.StockQuantity == 0)
-                        {
-                            <div class="badge bg-secondary position-absolute top-0 end-0 m-2">
-                                Out of Stock
-                            </div>
-                        }
-                        <div class="card-body d-flex flex-column p-3">
-                            <a asp-page="/Products/Detail" asp-route-id="@product.Id"
-                               class="text-decoration-none text-dark">
-                                <h6 class="card-title fw-semibold mb-1"
-                                    style="font-size:.9rem;line-height:1.35;
-                                                   display:-webkit-box;-webkit-line-clamp:2;
-                                                   -webkit-box-orient:vertical;overflow:hidden">
-                                    @product.Name
-                                </h6>
+            </div>
+        }
+        else
+        {
+            <div class="zs-catalog-grid">
+                @foreach (var product in Model.Products)
+                {
+                    <div class="zs-prod-card">
+                        <div class="zs-prod-img-wrap">
+                            <a asp-page="/Products/Detail" asp-route-id="@product.Id">
+                                <img src="@(product.ImagePath ?? "/images/no-image.webp")"
+                                     alt="@product.Name"
+                                     loading="lazy" />
                             </a>
-                            <div class="price mt-auto mb-2">EGP @product.Price.ToString("N0")</div>
-
+                            @if (product.StockQuantity == 0)
+                            {
+                                <span class="zs-out-badge">Out of Stock</span>
+                            }
                             @if (product.StockQuantity > 0)
                             {
-                                <form method="post" asp-page="/Cart/Index" asp-page-handler="Add">
+                                <form method="post" asp-page="/Cart/Index" asp-page-handler="Add" class="zs-quick-form">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="productId" value="@product.Id" />
                                     <input type="hidden" name="quantity" value="1" />
-                                    <button type="submit" class="btn btn-add-cart w-100 py-2">
-                                        <i class="bi bi-cart-plus me-1"></i>Add to Cart
-                                    </button>
+                                    <button type="submit" class="quick-add">+ Add to Cart</button>
                                 </form>
                             }
-                            else
-                            {
-                                <button class="btn w-100 py-2" disabled
-                                        style="background:#f1f1f1;color:#aaa;border-radius:7px;font-size:.87rem">
-                                    Out of Stock
-                                </button>
-                            }
                         </div>
+                        <a asp-page="/Products/Detail" asp-route-id="@product.Id" style="display:block">
+                            <p class="product-name">@product.Name</p>
+                            <p class="product-price">LE @product.Price.ToString("N0")</p>
+                        </a>
                     </div>
-                </div>
-            }
-        </div>
-    }
+                }
+            </div>
+        }
+    </div>
 </div>
-<script>
-    const searchInput = document.querySelector('input[name="q"]');
-    let debounceTimer;
 
-    searchInput.addEventListener('input', function () {
-        clearTimeout(debounceTimer);
+@section Head {
+    <style>
+        /* ── PAGE HERO ─────────────────────────── */
+        .zs-page-hero {
+            padding: calc(var(--header-h) + 4rem) 2rem 2.5rem;
+            text-align: center;
+            background: var(--dark);
+        }
 
-        debounceTimer = setTimeout(() => {
-            const query = this.value;
+        .zs-page-title {
+            font-family: var(--font-display);
+            font-size: clamp(2.5rem, 7vw, 5rem);
+            font-weight: 300;
+            font-style: italic;
+            color: var(--white);
+            line-height: 1;
+            margin-bottom: .5rem;
+        }
 
-            fetch(`/Products/Index?q=${encodeURIComponent(query)}`)
-                .then(response => response.text())
-                .then(html => {
-                    const parser = new DOMParser();
-                    const doc = parser.parseFromString(html, 'text/html');
+        .zs-page-sub {
+            font-size: .72rem;
+            letter-spacing: .2em;
+            text-transform: uppercase;
+            color: var(--sand-light);
+        }
 
-                    // Update the product grid (or empty state)
-                    const newContent = doc.getElementById('product-results-area');
-                    const currentResultsArea = document.getElementById('product-results-area');
-                    const container = document.querySelector('.container.py-5');
+        /* ── SEARCH BAR ────────────────────────── */
+        .zs-search-bar {
+            background: var(--dark);
+            padding: 0 2rem 2rem;
+            display: flex;
+            justify-content: center;
+        }
 
-                    // Find the area after the header/search row
-                    // Replace everything after the header div
-                    const headerDiv = container.querySelector('.d-flex.flex-column');
+        .zs-search-form {
+            position: relative;
+            width: 100%;
+            max-width: 520px;
+            display: flex;
+            align-items: center;
+            border: 1px solid rgba(255,255,255,.18);
+            border-radius: 1px;
+        }
 
-                    // Remove everything after the header
-                    let sibling = headerDiv.nextElementSibling;
-                    while (sibling) {
-                        const next = sibling.nextElementSibling;
-                        sibling.remove();
-                        sibling = next;
-                    }
+        .zs-search-icon {
+            width: 16px;
+            height: 16px;
+            color: var(--sand-light);
+            margin-left: 1rem;
+            flex-shrink: 0;
+        }
 
-                    // Insert the new content from fetched page
-                    // Grab the full body area after the header in the fetched doc
-                    const fetchedContainer = doc.querySelector('.container.py-5');
-                    const fetchedHeader = fetchedContainer.querySelector('.d-flex.flex-column');
-                    let fetchedSibling = fetchedHeader.nextElementSibling;
-                    while (fetchedSibling) {
-                        const next = fetchedSibling.nextElementSibling;
-                        // Don't copy script tags
-                        if (fetchedSibling.tagName !== 'SCRIPT') {
-                            container.appendChild(fetchedSibling.cloneNode(true));
-                        }
-                        fetchedSibling = next;
-                    }
+        .zs-search-input {
+            flex: 1;
+            padding: .85rem 1rem;
+            background: transparent;
+            border: none;
+            color: var(--white);
+            font-family: var(--font-body);
+            font-size: .75rem;
+            letter-spacing: .05em;
+            outline: none;
+        }
 
-                    // Also update the count text
-                    const newCountEl = doc.querySelector('.text-muted.mb-0.small');
-                    const currentCountEl = document.querySelector('.text-muted.mb-0.small');
-                    if (newCountEl && currentCountEl) {
-                        currentCountEl.innerHTML = newCountEl.innerHTML;
-                    }
-                })
-                .catch(err => console.error('Search error:', err));
-        }, 300);
-    });
+            .zs-search-input::placeholder {
+                color: rgba(255,255,255,.35);
+            }
 
-    // Prevent full page form submit
-    document.querySelector('form[method="get"]').addEventListener('submit', function (e) {
-        e.preventDefault();
-    });
-</script>
+        .zs-search-clear {
+            padding: 0 1rem;
+            color: rgba(255,255,255,.4);
+            font-size: .8rem;
+            transition: color var(--transition);
+            cursor: pointer;
+        }
+
+            .zs-search-clear:hover {
+                color: var(--white);
+            }
+
+        /* ── PAGE BODY ─────────────────────────── */
+        .zs-page-body {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 3rem 2rem 6rem;
+        }
+
+        .zs-empty {
+            text-align: center;
+            padding: 5rem 0;
+            font-size: .8rem;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--mid);
+        }
+
+        .zs-text-link {
+            display: inline-block;
+            margin-top: 1rem;
+            font-size: .7rem;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--dark);
+            border-bottom: 1px solid currentColor;
+        }
+
+        /* ── CATALOG GRID ──────────────────────── */
+        .zs-catalog-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem 1.25rem;
+        }
+
+        @@media (max-width: 1100px) {
+            .zs-catalog-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @@media (max-width: 720px) {
+            .zs-catalog-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 1rem;
+            }
+        }
+
+        @@media (max-width: 380px) {
+            .zs-catalog-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ── PRODUCT CARD ──────────────────────── */
+        .zs-prod-card {
+            cursor: pointer;
+        }
+
+        .zs-prod-img-wrap {
+            position: relative;
+            overflow: hidden;
+            aspect-ratio: 3/4;
+            background: rgba(255,255,255,.07);
+        }
+
+            .zs-prod-img-wrap img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                transition: transform .55s ease;
+            }
+
+        .zs-prod-card:hover .zs-prod-img-wrap img {
+            transform: scale(1.06);
+        }
+
+        /* reuse .quick-add from site.css */
+        .zs-quick-form {
+            display: contents;
+        }
+
+        .zs-out-badge {
+            position: absolute;
+            top: .75rem;
+            right: .75rem;
+            background: rgba(26,21,16,.75);
+            color: var(--sand-light);
+            font-size: .58rem;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            padding: .3rem .65rem;
+        }
+
+        @@media (max-width: 600px) {
+            .zs-page-body {
+                padding: 2rem 1.25rem 4rem;
+            }
+
+            .zs-search-bar {
+                padding: 0 1.25rem 1.5rem;
+            }
+        }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        /* Live search — debounced fetch, replaces #product-results-area */
+        var searchInput = document.getElementById('search-input');
+        var debounce;
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                clearTimeout(debounce);
+                debounce = setTimeout(function () {
+                    var q = searchInput.value;
+                    fetch('/Products?q=' + encodeURIComponent(q))
+                        .then(function (r) { return r.text(); })
+                        .then(function (html) {
+                            var doc     = new DOMParser().parseFromString(html, 'text/html');
+                            var newArea = doc.getElementById('product-results-area');
+                            var curArea = document.getElementById('product-results-area');
+                            var newSub  = doc.querySelector('.zs-page-sub');
+                            var curSub  = document.querySelector('.zs-page-sub');
+                            if (newArea && curArea) curArea.innerHTML = newArea.innerHTML;
+                            if (newSub  && curSub)  curSub.innerHTML  = newSub.innerHTML;
+                        })
+                        .catch(function (err) { console.error('Search error:', err); });
+                }, 300);
+            });
+
+            /* Block full-page form submit — search is handled via JS above */
+            var searchForm = document.getElementById('search-form');
+            if (searchForm) {
+                searchForm.addEventListener('submit', function (e) { e.preventDefault(); });
+            }
+        }
+    </script>
+}

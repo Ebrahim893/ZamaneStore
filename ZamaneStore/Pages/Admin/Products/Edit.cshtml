@@ -31,12 +31,14 @@
 
                 <!-- Description -->
                 <div class="mb-3">
-                    <label asp-for="Input.Description" class="form-label fw-semibold">
-                        Description
-                        <span class="text-muted fw-normal">(optional)</span>
-                    </label>
-                    <textarea asp-for="Input.Description" class="form-control" rows="4"
-                              placeholder="Describe the product…"></textarea>
+                    <label asp-for="Input.Description" class="form-label fw-semibold">Description</label>
+
+                    <!-- التكست أريا هتكون مخفية عشان تستلم الداتا بس -->
+                    <textarea asp-for="Input.Description" id="description-input" style="display:none;"></textarea>
+
+                    <!-- ده المحرر اللي هيظهر لليوزر -->
+                    <div id="editor-container" style="height: 250px; border-radius: 0 0 8px 8px;"></div>
+
                     <span asp-validation-for="Input.Description" class="text-danger small"></span>
                 </div>
 
@@ -128,3 +130,33 @@
         </div>
     </div>
 </div>
+@section Scripts {
+    <!-- Quill library -->
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+
+    <script>
+        // إعداد المحرر
+        var quill = new Quill('#editor-container', {
+            theme: 'snow',
+            modules: {
+                toolbar: [
+                    ['bold', 'italic'],
+                    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                    ['clean']
+                ]
+            }
+        });
+
+        // ربط المحرر بالـ textarea المخفية
+        var descriptionInput = document.querySelector('#description-input');
+
+        // عند تحميل الصفحة، لو فيه نص قديم حطه في المحرر
+        quill.root.innerHTML = descriptionInput.value;
+
+        // عند إرسال الفورم، انقل محتوى المحرر للـ input
+        document.querySelector('form').onsubmit = function() {
+            descriptionInput.value = quill.root.innerHTML;
+        };
+    </script>
+}

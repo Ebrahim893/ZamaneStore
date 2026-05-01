@@ -4,143 +4,162 @@
     ViewData["Title"] = "Your Cart";
 }
 
-<div class="container py-5" style="max-width:860px">
+@section Head {
+    <link rel="stylesheet" href="~/css/cart.css" asp-append-version="true" />
+}
 
-    <h2 class="section-title mb-4">Your <span>Cart</span></h2>
+<section class="cart-page">
 
+   
+    <div class="cart-page-header">
+        <h1 class="cart-page-title">Your Cart</h1>
+        @if (Model.CartItems.Any())
+        {
+            <p class="cart-page-sub">@Model.CartItems.Sum(c => c.Quantity) item@(Model.CartItems.Sum(c => c.Quantity) != 1 ? "s" : "")</p>
+        }
+    </div>
+
+    
     @if (!string.IsNullOrEmpty(Model.Message))
     {
-        <div class="alert alert-zs-success d-flex align-items-center gap-2 mb-4">
-            <i class="bi bi-check-circle-fill"></i>
+        <div class="cart-notice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
             @Model.Message
         </div>
     }
 
+    
     @if (!Model.CartItems.Any())
     {
-        <!-- Empty cart -->
-        <div class="text-center py-5">
-            <i class="bi bi-cart-x" style="font-size:4rem;color:#dee2e6"></i>
-            <h4 class="mt-3 text-muted">Your cart is empty</h4>
-            <p class="text-muted mb-4">Browse our products and add something you like.</p>
-            <a asp-page="/Products/Index" class="btn btn-zs-primary px-4">
-                <i class="bi bi-grid me-2"></i>Browse Products
-            </a>
+        <div class="cart-empty-state">
+            <div class="cart-empty-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+            </div>
+            <h2 class="cart-empty-title">Your cart is empty</h2>
+            <p class="cart-empty-sub">Discover our curated collections of fine timepieces.</p>
+            <a asp-page="/Products/Index" class="cart-empty-cta">Explore Catalog</a>
         </div>
     }
     else
     {
-        <div class="row g-4">
+        <div class="cart-layout">
 
-            <!-- Cart Items -->
-            <div class="col-md-7">
+           
+            <div class="cart-items-col">
+
+                <div class="cart-items-header">
+                    <span>Product</span>
+                    <span>Price</span>
+                    <span>Quantity</span>
+                    <span>Total</span>
+                    <span></span>
+                </div>
+
                 @foreach (var item in Model.CartItems)
                 {
-                    <div class="card border-0 shadow-sm mb-3 rounded-3">
-                        <div class="card-body p-3">
-                            <div class="d-flex gap-3 align-items-start">
+                    <div class="cart-row">
 
-                                <!-- Image -->
+                      
+                        <div class="cart-row-product">
+                            <div class="cart-row-img-wrap">
                                 <img src="@(item.ImagePath ?? "/images/no-image.webp")"
-                                     alt="@item.Name"
-                                     class="rounded-2"
-                                     style="width:72px;height:72px;object-fit:cover;flex-shrink:0" />
-
-                                <!-- Details -->
-                                <div class="flex-grow-1">
-                                    <div class="fw-semibold mb-1" style="font-size:.95rem">@item.Name</div>
-                                    <div class="text-accent fw-bold mb-2">
-                                        EGP @item.Price.ToString("N2")
-                                    </div>
-
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <!-- Qty update -->
-                                        <form method="post" asp-page-handler="UpdateQuantity"
-                                              class="d-flex align-items-center gap-1">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="productId" value="@item.ProductId" />
-                                            <input type="number" name="quantity"
-                                                   value="@item.Quantity" min="1" max="999"
-                                                   class="form-control form-control-sm text-center"
-                                                   style="width:68px" />
-                                            <button type="submit"
-                                                    class="btn btn-outline-secondary btn-sm px-2">
-                                                <i class="bi bi-arrow-clockwise"></i>
-                                            </button>
-                                        </form>
-
-                                        <!-- Remove -->
-                                        <form method="post" asp-page-handler="Remove">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="productId" value="@item.ProductId" />
-                                            <button type="submit"
-                                                    class="btn btn-sm"
-                                                    style="color:#e94560;font-size:.85rem"
-                                                    title="Remove">
-                                                <i class="bi bi-trash"></i> Remove
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
-
-                                <!-- Line Total -->
-                                <div class="fw-bold text-nowrap" style="font-size:1rem">
-                                    EGP @item.LineTotal.ToString("N2")
-                                </div>
+                                     alt="@item.Name" loading="lazy" />
                             </div>
+                            <p class="cart-row-name">@item.Name</p>
                         </div>
+
+                        
+                        <p class="cart-row-price">EGP @item.Price.ToString("N2")</p>
+
+                        
+                        <div class="cart-row-qty">
+                            <form method="post" asp-page-handler="UpdateQuantity" class="qty-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="productId" value="@item.ProductId" />
+                                <input type="number" name="quantity"
+                                       value="@item.Quantity" min="1" max="999"
+                                       class="qty-input" />
+                                <button type="submit" class="qty-update-btn" aria-label="Update quantity">↺</button>
+                            </form>
+                        </div>
+
+                        
+                        <p class="cart-row-subtotal">EGP @item.LineTotal.ToString("N2")</p>
+
+                        <form method="post" asp-page-handler="Remove" class="remove-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <button type="submit" class="cart-row-remove" aria-label="Remove item">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                    <path d="M10 11v6M14 11v6" />
+                                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                                </svg>
+                            </button>
+                        </form>
+
                     </div>
                 }
 
-                <!-- Clear Cart -->
-                <form method="post" asp-page-handler="Clear"
-                      onsubmit="return confirm('Clear all items from your cart?')">
-                    @Html.AntiForgeryToken()
-                    <button type="submit"
-                            class="btn btn-outline-danger btn-sm rounded-pill px-3 mt-1">
-                        <i class="bi bi-trash me-1"></i>Clear Cart
-                    </button>
-                </form>
+                <div class="cart-actions">
+                    <a asp-page="/Products/Index" class="cart-continue">← Continue Shopping</a>
+                    <form method="post" asp-page-handler="Clear"
+                          onsubmit="return confirm('Clear all items from your cart?')"
+                          class="clear-form">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="cart-clear-btn">Clear Cart</button>
+                    </form>
+                </div>
+
             </div>
 
-            <!-- Order Summary -->
-            <div class="col-md-5">
-                <div class="checkout-step position-sticky" style="top:80px">
-                    <h5><i class="bi bi-receipt me-2"></i>Order Summary</h5>
+        
+            <aside class="cart-summary">
 
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-muted">Items (@Model.CartItems.Sum(c => c.Quantity))</span>
+                <h2 class="cart-summary-title">Order Summary</h2>
+
+                <div class="cart-summary-rows">
+                    <div class="cart-summary-row">
+                        <span>Items (@Model.CartItems.Sum(c => c.Quantity))</span>
                         <span>EGP @Model.SubTotal.ToString("N2")</span>
                     </div>
-                    <div class="d-flex justify-content-between mb-3">
-                        <span class="text-muted">Shipping</span>
-                        <span class="text-muted small fst-italic">Calculated at checkout</span>
-                    </div>
-
-                    <hr />
-
-                    <div class="d-flex justify-content-between fw-bold mb-4" style="font-size:1.1rem">
-                        <span>Subtotal</span>
-                        <span class="text-accent">EGP @Model.SubTotal.ToString("N2")</span>
-                    </div>
-
-                    <a asp-page="/Checkout/Index" class="btn btn-zs-primary w-100 py-3 fw-semibold">
-                        <i class="bi bi-bag-check me-2"></i>Proceed to Checkout
-                    </a>
-
-                    <a asp-page="/Products/Index"
-                       class="btn btn-outline-secondary w-100 mt-2 py-2">
-                        <i class="bi bi-arrow-left me-1"></i>Continue Shopping
-                    </a>
-
-                    <!-- COD notice -->
-                    <div class="cod-badge mt-3 text-center small">
-                        <i class="bi bi-cash-coin me-1 text-success"></i>
-                        Pay cash when your order arrives.
+                    <div class="cart-summary-row">
+                        <span>Shipping</span>
+                        <span class="cart-summary-note">Calculated at checkout</span>
                     </div>
                 </div>
-            </div>
+
+                <div class="cart-summary-total">
+                    <span>Subtotal</span>
+                    <span>EGP @Model.SubTotal.ToString("N2")</span>
+                </div>
+
+                <a asp-page="/Checkout/Index" class="checkout-cta">Proceed to Checkout</a>
+
+               
+                <div class="trust-badges">
+                    <div class="trust-badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+                        <span>Secure Payment</span>
+                    </div>
+                    <div class="trust-badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="15" height="13" rx="1" /><path d="M16 8h4l3 3v5h-7V8z" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg>
+                        <span>Cash on Delivery</span>
+                    </div>
+                    <div class="trust-badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></svg>
+                        <span>Easy Returns</span>
+                    </div>
+                </div>
+
+            </aside>
 
         </div>
     }
-</div>
+
+</section>

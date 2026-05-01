@@ -3,441 +3,159 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#1a1a2e" />
-    <title>@ViewData["Title"] — ZamaneStore</title>
+    <meta name="theme-color" content="#1a1510" />
+    <title>@ViewData["Title"] — Zamané</title>
     <meta name="description" content="@(ViewData["Description"] ?? "Quality products delivered across Egypt. Cash on Delivery available everywhere.")" />
 
-    <!-- Bootstrap 5.3 CDN -->
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
-          crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet" />
 
-    <!-- Bootstrap Icons CDN -->
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cart.css" asp-append-version="true" />
     <script defer src="https://cloud.umami.is/script.js" data-website-id="9508fee6-d71e-47a4-b53d-5d1d5fd41af6"></script>
-    <style>
-        /* ═══════════════════════════════════════════════════════════════
-                   ZAMANESTORE — Design Tokens & Global Styles
-                   No external CSS file needed — inlined to eliminate one request.
-                ═══════════════════════════════════════════════════════════════ */
-        :root {
-            --zs-primary: #1a1a2e;
-            --zs-primary2: #16213e;
-            --zs-accent: #e94560;
-            --zs-accent-dk: #c73652;
-            --zs-gold: #f5a623;
-            --zs-surface: #f8f9fa;
-            --zs-card-bg: #ffffff;
-            --zs-radius: 10px;
-            --zs-shadow: 0 2px 12px rgba(0,0,0,.08);
-            --zs-shadow-lg: 0 8px 24px rgba(0,0,0,.12);
-        }
-
-        /* ── Base ─────────────────────────────────────── */
-        *, *::before, *::after {
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            background: var(--zs-surface);
-            color: #212529;
-            min-height: 100vh;
-        }
-
-        a {
-            color: var(--zs-accent);
-        }
-
-            a:hover {
-                color: var(--zs-accent-dk);
-            }
-
-        /* ── Navbar ───────────────────────────────────── */
-        .zs-navbar {
-            background: var(--zs-primary);
-            padding: .75rem 0;
-            box-shadow: 0 2px 8px rgba(0,0,0,.35);
-        }
-
-            .zs-navbar .navbar-brand {
-                font-weight: 800;
-                font-size: 1.4rem;
-                color: #fff;
-                letter-spacing: -.5px;
-                text-decoration: none;
-            }
-
-                .zs-navbar .navbar-brand span {
-                    color: var(--zs-accent);
-                }
-
-            .zs-navbar .navbar-toggler {
-                border: none;
-                color: #fff;
-            }
-
-            .zs-navbar .nav-link {
-                color: rgba(255,255,255,.82) !important;
-                font-size: .92rem;
-                transition: color .2s;
-            }
-
-                .zs-navbar .nav-link:hover {
-                    color: #fff !important;
-                }
-
-                .zs-navbar .nav-link.active {
-                    color: #fff !important;
-                    font-weight: 600;
-                }
-
-        .cart-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: .4rem;
-            background: var(--zs-accent);
-            color: #fff !important;
-            border-radius: 50px;
-            padding: .4rem 1.1rem;
-            font-size: .9rem;
-            font-weight: 600;
-            text-decoration: none;
-            transition: background .2s, transform .15s;
-        }
-
-            .cart-btn:hover {
-                background: var(--zs-accent-dk);
-                transform: translateY(-1px);
-            }
-
-        .cart-badge {
-            background: var(--zs-gold);
-            color: #000;
-            font-size: .7rem;
-            font-weight: 700;
-        }
-
-        /* ── Hero Banner ──────────────────────────────── */
-        .hero-section {
-            background: linear-gradient(135deg, var(--zs-primary) 0%, var(--zs-primary2) 100%);
-            color: #fff;
-            padding: 5rem 0;
-            position: relative;
-            overflow: hidden;
-        }
-
-            .hero-section::before {
-                content: '';
-                position: absolute;
-                top: -60px;
-                left: -60px;
-                width: 280px;
-                height: 280px;
-                background: var(--zs-accent);
-                border-radius: 50%;
-                opacity: .05;
-            }
-
-            .hero-section::after {
-                content: '';
-                position: absolute;
-                right: -80px;
-                bottom: -80px;
-                width: 350px;
-                height: 350px;
-                background: var(--zs-gold);
-                border-radius: 50%;
-                opacity: .06;
-            }
-
-            .hero-section > * {
-                position: relative;
-                z-index: 1;
-            }
-
-        /* ── Product Cards ────────────────────────────── */
-        .product-card {
-            border: none;
-            border-radius: var(--zs-radius);
-            box-shadow: var(--zs-shadow);
-            transition: transform .22s, box-shadow .22s;
-            overflow: hidden;
-            background: var(--zs-card-bg);
-        }
-
-            .product-card:hover {
-                transform: translateY(-5px);
-                box-shadow: var(--zs-shadow-lg);
-            }
-
-            .product-card .card-img-top {
-                height: 220px;
-                object-fit: cover;
-                background: #eee;
-            }
-
-            .product-card .price {
-                font-size: 1.2rem;
-                font-weight: 700;
-                color: var(--zs-accent);
-            }
-
-            .product-card .old-price {
-                font-size: .9rem;
-                color: #aaa;
-                text-decoration: line-through;
-            }
-
-        .btn-add-cart {
-            background: var(--zs-primary);
-            color: #fff;
-            border: none;
-            border-radius: 7px;
-            font-size: .87rem;
-            font-weight: 600;
-            transition: background .2s;
-        }
-
-            .btn-add-cart:hover {
-                background: var(--zs-accent);
-                color: #fff;
-            }
-
-        /* ── Checkout steps ───────────────────────────── */
-        .checkout-step {
-            background: var(--zs-card-bg);
-            border-radius: var(--zs-radius);
-            box-shadow: var(--zs-shadow);
-            padding: 1.75rem;
-            margin-bottom: 1.25rem;
-        }
-
-            .checkout-step h5 {
-                font-weight: 700;
-                color: var(--zs-primary);
-                margin-bottom: 1.25rem;
-                padding-bottom: .75rem;
-                border-bottom: 2px solid var(--zs-surface);
-            }
-
-        .cod-badge {
-            background: #d1fae5;
-            color: #065f46;
-            border-radius: 8px;
-            padding: .85rem 1.1rem;
-            font-weight: 500;
-        }
-
-        /* ── Buttons ──────────────────────────────────── */
-        .btn-zs-primary {
-            background: var(--zs-accent);
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            padding: .65rem 1.5rem;
-            font-weight: 600;
-            transition: background .2s, transform .15s;
-        }
-
-            .btn-zs-primary:hover {
-                background: var(--zs-accent-dk);
-                color: #fff;
-                transform: translateY(-1px);
-            }
-
-        .btn-zs-dark {
-            background: var(--zs-primary);
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            padding: .65rem 1.5rem;
-            font-weight: 600;
-            transition: background .2s;
-        }
-
-            .btn-zs-dark:hover {
-                background: var(--zs-primary2);
-                color: #fff;
-            }
-
-        /* ── Section Titles ───────────────────────────── */
-        .section-title {
-            font-weight: 800;
-            font-size: 1.65rem;
-            color: var(--zs-primary);
-        }
-
-            .section-title span {
-                color: var(--zs-accent);
-            }
-
-        /* ── Alerts / Toasts ──────────────────────────── */
-        .alert-zs-success {
-            background: #d1fae5;
-            color: #065f46;
-            border: none;
-            border-radius: 8px;
-        }
-
-        .alert-zs-error {
-            background: #fee2e2;
-            color: #991b1b;
-            border: none;
-            border-radius: 8px;
-        }
-
-        /* ── Footer ───────────────────────────────────── */
-        .zs-footer {
-            background: var(--zs-primary);
-            color: rgba(255,255,255,.7);
-            padding: 2.5rem 0 1.25rem;
-            margin-top: 4rem;
-            font-size: .875rem;
-        }
-
-            .zs-footer a {
-                color: rgba(255,255,255,.6);
-                text-decoration: none;
-                transition: color .2s;
-            }
-
-                .zs-footer a:hover {
-                    color: #fff;
-                }
-
-            .zs-footer .brand {
-                color: #fff;
-                font-weight: 800;
-                font-size: 1.15rem;
-            }
-
-                .zs-footer .brand span {
-                    color: var(--zs-accent);
-                }
-
-            .zs-footer h6 {
-                color: #fff;
-            }
-
-        /* ── Utilities ────────────────────────────────── */
-        .text-accent {
-            color: var(--zs-accent) !important;
-        }
-
-        .bg-zs {
-            background: var(--zs-primary) !important;
-        }
-    </style>
 
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
 
-    <!-- ══════════════════════════════════════════════════════════════════════
-         NAVBAR
-    ══════════════════════════════════════════════════════════════════════ -->
-    <nav class="navbar navbar-expand-lg zs-navbar sticky-top">
-        <div class="container">
+    <header id="site-header">
+        <nav class="nav-container">
 
-            <a class="navbar-brand" asp-page="/Index">
-                Zamane<span>Store</span>
+            <div class="nav-left">
+                <button class="hamburger" id="hamburger" aria-label="Open menu">
+                    <span></span><span></span><span></span>
+                </button>
+                <ul class="nav-links">
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/Products">Catalog</a></li>
+                    <li><a href="/Categories">Collections</a></li>
+                </ul>
+            </div>
+
+            <a href="/" class="nav-logo">
+                <span class="logo-script">Zamane</span>
+                <span class="logo-arabic">زماني</span>
             </a>
 
-            <button class="navbar-toggler" type="button"
-                    data-bs-toggle="collapse" data-bs-target="#mainNav"
-                    aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-                <i class="bi bi-list fs-3"></i>
-            </button>
-
-            <div class="collapse navbar-collapse" id="mainNav">
-                <ul class="navbar-nav me-auto ms-3 mb-2 mb-lg-0">
-                    <li class="nav-item">
-                        <a class="nav-link" asp-page="/Index">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" asp-page="/Products/Index">Products</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" asp-page="/Categories">Categories</a>
-                    </li>
-                </ul>
-
-                <div class="d-flex align-items-center gap-3">
-                    @{
-                        var cartCount = CartSessionHelper.GetItemCount(Context.Session);
+            <div class="nav-right">
+                <button class="icon-btn" aria-label="Search">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <circle cx="11" cy="11" r="8" />
+                        <path d="m21 21-4.35-4.35" />
+                    </svg>
+                </button>
+                @{
+                    var cartCount = CartSessionHelper.GetItemCount(Context.Session);
+                }
+                <a href="/Cart" class="icon-btn" aria-label="Cart">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                        <line x1="3" y1="6" x2="21" y2="6" />
+                        <path d="M16 10a4 4 0 0 1-8 0" />
+                    </svg>
+                    @if (cartCount > 0)
+                    {
+                        <span class="cart-count">@cartCount</span>
                     }
-                    <a asp-page="/Cart/Index" class="cart-btn">
-                        <i class="bi bi-bag"></i>
-                        <span>Cart</span>
-                        @if (cartCount > 0)
-                        {
-                            <span class="badge cart-badge rounded-pill">@cartCount</span>
-                        }
-                    </a>
-                </div>
+                </a>
             </div>
-        </div>
-    </nav>
+        </nav>
+    </header>
 
-    <!-- ══════════════════════════════════════════════════════════════════════
-         MAIN CONTENT
-    ══════════════════════════════════════════════════════════════════════ -->
+    <div class="mobile-menu" id="mobile-menu">
+        <ul>
+            <li><a href="/" class="mobile-link">Home</a></li>
+            <li><a href="/Products" class="mobile-link">Catalog</a></li>
+            <li><a href="/Categories" class="mobile-link">Collections</a></li>
+            <li>
+                <a href="/Cart" class="mobile-link">
+                    Cart@(cartCount > 0 ? $" ({cartCount})" : "")
+                </a>
+            </li>
+        </ul>
+    </div>
+
     <main>
         @RenderBody()
     </main>
 
-    <!-- ══════════════════════════════════════════════════════════════════════
-         FOOTER
-    ══════════════════════════════════════════════════════════════════════ -->
-    <footer class="zs-footer">
-        <div class="container">
-            <div class="row g-4 mb-3">
-                <div class="col-md-4">
-                    <div class="brand mb-2">Zamane<span>Store</span></div>
-                    <p class="mb-0" style="font-size:.85rem;line-height:1.7">
-                        Quality products delivered across Egypt.<br />
-                        Cash on Delivery — no card required.
-                    </p>
-                </div>
-                <div class="col-md-4">
-                    <h6 class="fw-semibold mb-3">Quick Links</h6>
-                    <ul class="list-unstyled mb-0 d-flex flex-column gap-1">
-                        <li><a asp-page="/Index"><i class="bi bi-chevron-right small me-1"></i>Home</a></li>
-                        <li><a asp-page="/Products/Index"><i class="bi bi-chevron-right small me-1"></i>Products</a></li>
-                        <li><a asp-page="/Cart/Index"><i class="bi bi-chevron-right small me-1"></i>Cart</a></li>
-                    </ul>
-                </div>
-                <div class="col-md-4">
-                    <h6 class="fw-semibold mb-3">Contact Us</h6>
-                    <p class="mb-2">
-                        <i class="bi bi-whatsapp text-success me-2"></i>
-                        <a href="https://wa.me/201000000000">+20 100 000 0000</a>
-                    </p>
-                    <p class="mb-0">
-                        <i class="bi bi-envelope me-2"></i>
-                        <a href="mailto:hello@zamanestore.com">hello@zamanestore.com</a>
-                    </p>
-                </div>
-            </div>
-            <hr style="border-color:rgba(255,255,255,.12)" />
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-2"
-                 style="font-size:.8rem">
-                <span>&copy; @DateTime.Now.Year ZamaneStore. All rights reserved.</span>
-                <span>
-                    <i class="bi bi-truck me-1"></i>Nationwide Shipping &nbsp;·&nbsp;
-                    <i class="bi bi-cash-coin me-1"></i>Cash on Delivery
-                </span>
-            </div>
+    <section class="join-section">
+        <div class="join-inner">
+            <h2 class="join-title">Join the Zamané club.</h2>
+            <p class="join-sub">Be the first to know about new collections and special offers.</p>
+            <form class="join-form" id="join-form">
+                <input type="email" class="join-input" id="join-email" placeholder="Email address" required />
+                <button type="submit" class="join-btn" aria-label="Subscribe">&#8594;</button>
+            </form>
+            <p class="join-feedback" id="join-feedback"></p>
+        </div>
+    </section>
+
+    <footer class="site-footer">
+        <p class="footer-copy">© @DateTime.Now.Year Zamané. All rights reserved.</p>
+        <a href="#" class="footer-policy">Terms and Policies</a>
+        <div class="footer-socials">
+            <a href="#" aria-label="Instagram">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                </svg>
+            </a>
+            <a href="#" aria-label="TikTok">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.17 8.17 0 0 0 4.78 1.52V6.75a4.85 4.85 0 0 1-1.01-.06z" />
+                </svg>
+            </a>
         </div>
     </footer>
 
-    <!-- Bootstrap JS (deferred — never blocks render) -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-YvpcrYf0tY3lHB60NNkmXc4s9bIOgUxi8T/jzmC9eJFpAr3aMVzfaT8PJg6E2e9"
-            crossorigin="anonymous" defer></script>
+    <!-- Scripts moved to bottom of body so DOM is ready -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <script>
+        /* ── HEADER SCROLL ─────────────────────────── */
+        var siteHeader = document.getElementById('site-header');
+        window.addEventListener('scroll', function () {
+            siteHeader.classList.toggle('scrolled', window.scrollY > 60);
+        }, { passive: true });
+
+        /* ── HAMBURGER / MOBILE MENU ───────────────── */
+        var hamburger  = document.getElementById('hamburger');
+        var mobileMenu = document.getElementById('mobile-menu');
+
+        hamburger.addEventListener('click', function () {
+            var isOpen = mobileMenu.classList.toggle('open');
+            hamburger.classList.toggle('active', isOpen);
+            document.body.style.overflow = isOpen ? 'hidden' : '';
+        });
+
+        document.querySelectorAll('.mobile-link').forEach(function (link) {
+            link.addEventListener('click', function () {
+                mobileMenu.classList.remove('open');
+                hamburger.classList.remove('active');
+                document.body.style.overflow = '';
+            });
+        });
+
+        /* ── EMAIL SUBSCRIBE ───────────────────────── */
+        var joinForm = document.getElementById('join-form');
+        if (joinForm) {
+            joinForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var input    = document.getElementById('join-email');
+                var feedback = document.getElementById('join-feedback');
+                var atSign   = '\u0040';
+                var name     = input.value.split(atSign)[0];
+                feedback.textContent = '\u2713 You\'re on the list, ' + name + '!';
+                input.value = '';
+                setTimeout(function () { feedback.textContent = ''; }, 4000);
+            });
+        }
+    </script>
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>

@@ -5,99 +5,182 @@
     ViewData["Description"] = Model.Product.Description?.Substring(0, Math.Min(Model.Product.Description.Length, 160));
 }
 
-<div class="container py-5">
+@section Head {
+    <link rel="stylesheet" href="~/css/product-detail.css" asp-append-version="true" />
+}
+
+<section class="detail-page">
 
     <!-- Breadcrumb -->
-    <nav aria-label="breadcrumb" class="mb-4">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a asp-page="/Index">Home</a></li>
-            <li class="breadcrumb-item"><a asp-page="/Products/Index">Products</a></li>
-            <li class="breadcrumb-item active" aria-current="page">@Model.Product.Name</li>
-        </ol>
+    <nav class="detail-breadcrumb" aria-label="breadcrumb">
+        <a asp-page="/Index">Home</a>
+        <span class="bc-sep">/</span>
+        <a asp-page="/Products/Index">Catalog</a>
+        <span class="bc-sep">/</span>
+        <span class="bc-current">@Model.Product.Name</span>
     </nav>
 
-    <div class="row g-5">
-        <!-- LEFT: Product Image -->
-        <div class="col-md-5">
-            <div class="rounded-3 overflow-hidden shadow-sm"
-                 style="background:#f5f5f5;aspect-ratio:1/1">
+    <div class="detail-layout">
+
+        <!-- Left: Product Image -->
+        <div class="detail-img-col">
+            <div class="detail-img-wrap">
                 <img src="@(Model.Product.ImagePath ?? "/images/no-image.webp")"
-                     alt="@Model.Product.Name"
-                     class="w-100 h-100"
-                     style="object-fit:cover" />
+                     alt="@Model.Product.Name" />
             </div>
         </div>
 
-        <!-- RIGHT: Info + Add to Cart -->
-        <div class="col-md-7">
-            <h1 class="fw-bold mb-2" style="font-size:1.75rem;color:var(--zs-primary)">
-                @Model.Product.Name
-            </h1>
+        <!-- Right: Info + Add to Cart -->
+        <div class="detail-info-col">
 
-            <div class="price mb-3" style="font-size:2rem;font-weight:800">
-                EGP @Model.Product.Price.ToString("N2")
-            </div>
+            <h1 class="detail-name">@Model.Product.Name</h1>
+
+            <p class="detail-price">EGP @Model.Product.Price.ToString("N2")</p>
 
             <!-- Stock status -->
             @if (Model.Product.StockQuantity > 0)
             {
-                <span class="badge rounded-pill mb-3 px-3 py-2"
-                      style="background:#d1fae5;color:#065f46;font-size:.85rem">
-                    <i class="bi bi-check-circle me-1"></i>
-                    In Stock (@Model.Product.StockQuantity available)
+                <span class="stock-badge stock-in">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+                    In Stock &mdash; @Model.Product.StockQuantity available
                 </span>
             }
             else
             {
-                <span class="badge rounded-pill mb-3 px-3 py-2"
-                      style="background:#fee2e2;color:#991b1b;font-size:.85rem">
-                    <i class="bi bi-x-circle me-1"></i>Out of Stock
+                <span class="stock-badge stock-out">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                    Out of Stock
                 </span>
             }
+
+            <!-- Divider -->
+            <div class="detail-divider"></div>
 
             <!-- Description -->
             @if (!string.IsNullOrWhiteSpace(Model.Product.Description))
             {
-                <p class="text-muted mb-4" style="line-height:1.75">
-                    @Model.Product.Description
-                </p>
+                <div class="detail-description">
+                    @Html.Raw(Model.Product.Description)
+                </div>
             }
 
             <!-- COD notice -->
-            <div class="cod-badge d-flex align-items-center gap-2 mb-4">
-                <i class="bi bi-cash-coin fs-5 text-success"></i>
+            <div class="detail-cod">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="1" y="3" width="15" height="13" rx="1" />
+                    <path d="M16 8h4l3 3v5h-7V8z" />
+                    <circle cx="5.5" cy="18.5" r="2.5" />
+                    <circle cx="18.5" cy="18.5" r="2.5" />
+                </svg>
                 <span><strong>Cash on Delivery</strong> — Pay when your order arrives.</span>
             </div>
 
             <!-- Add to Cart -->
             @if (Model.Product.StockQuantity > 0)
             {
-                <form method="post" asp-page-handler="AddToCart" asp-route-id="@Model.Product.Id">
+                <form method="post" asp-page-handler="AddToCart" asp-route-id="@Model.Product.Id" class="detail-form">
                     @Html.AntiForgeryToken()
-                    <div class="d-flex gap-3 align-items-center mb-3">
-                        <div style="width:130px">
-                            <label class="form-label fw-semibold small">Quantity</label>
-                            <input asp-for="Quantity"
-                                   type="number" min="1" max="@Model.Product.StockQuantity"
-                                   class="form-control text-center" />
-                        </div>
+
+                    <div class="detail-qty-wrap">
+                        <label class="detail-qty-label">Quantity</label>
+                        <input asp-for="Quantity"
+                               id="mainQty"
+                               type="number" min="1" max="@Model.Product.StockQuantity"
+                               class="detail-qty-input" />
                     </div>
-                    <div class="d-flex gap-2 flex-wrap">
-                        <button type="submit" class="btn btn-zs-primary btn-lg px-5">
-                            <i class="bi bi-cart-plus me-2"></i>Add to Cart
+
+                    <div class="detail-actions">
+                        <button type="submit" class="btn-add-cart" id="inlineCartBtn">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                                <line x1="3" y1="6" x2="21" y2="6" />
+                                <path d="M16 10a4 4 0 0 1-8 0" />
+                            </svg>
+                            Add to Cart
                         </button>
-                        <a asp-page="/Products/Index" class="btn btn-outline-secondary btn-lg px-4">
-                            <i class="bi bi-arrow-left me-1"></i>Back
-                        </a>
+                        <a asp-page="/Products/Index" class="btn-back">← Back</a>
                     </div>
                 </form>
             }
             else
             {
-                <a asp-page="/Products/Index" class="btn btn-outline-secondary btn-lg px-4">
-                    <i class="bi bi-arrow-left me-1"></i>Continue Shopping
-                </a>
+                <a asp-page="/Products/Index" class="btn-back">← Continue Shopping</a>
             }
+
+            <!-- Trust badges -->
+            <div class="detail-trust">
+                <div class="trust-badge">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+                    <span>Secure Order</span>
+                </div>
+                <div class="trust-badge">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></svg>
+                    <span>Easy Returns</span>
+                </div>
+                <div class="trust-badge">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                    <span>Fast Delivery</span>
+                </div>
+            </div>
+
         </div>
     </div>
-</div>
+
+</section>
+
+<!-- ─── Sticky Add-to-Cart Bar ─────────────────────────────────────── -->
+@if (Model.Product.StockQuantity > 0)
+{
+    <div class="sticky-cart-bar" id="stickyCartBar">
+        <div class="sticky-cart-info">
+            <span class="sticky-cart-name">@Model.Product.Name</span>
+            <span class="sticky-cart-price">EGP @Model.Product.Price.ToString("N2")</span>
+        </div>
+
+        <form method="post" asp-page-handler="AddToCart" asp-route-id="@Model.Product.Id" class="sticky-cart-form">
+            @Html.AntiForgeryToken()
+
+            <div class="sticky-qty">
+                <button type="button" class="qty-btn" onclick="stickyQtyChange(-1)">&#8722;</button>
+                <input type="number" name="Quantity" id="stickyQty"
+                       value="1" min="1" max="@Model.Product.StockQuantity" readonly />
+                <button type="button" class="qty-btn" onclick="stickyQtyChange(1)">&#43;</button>
+            </div>
+
+            <button type="submit" class="sticky-cart-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="14" height="14">
+                    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+                Add to Cart
+            </button>
+        </form>
+    </div>
+
+    <script>
+        (function () {
+            var bar    = document.getElementById('stickyCartBar');
+            var anchor = document.getElementById('inlineCartBtn');
+            var max    = @Model.Product.StockQuantity;
+
+            if (!bar || !anchor) return;
+
+            // Show / hide based on inline button visibility
+            var observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    bar.classList.toggle('visible', !entry.isIntersecting);
+                });
+            }, { threshold: 0 });
+
+            observer.observe(anchor);
+
+            // Qty stepper
+            window.stickyQtyChange = function (delta) {
+                var input = document.getElementById('stickyQty');
+                var val   = parseInt(input.value, 10) + delta;
+                input.value = Math.min(max, Math.max(1, val));
+            };
+        })();
+    </script>
+}
