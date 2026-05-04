@@ -39,7 +39,7 @@
             </a>
 
             <div class="nav-right">
-                <button class="icon-btn" aria-label="Search">
+                <button class="icon-btn" aria-label="Search" id="search-trigger">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                         <circle cx="11" cy="11" r="8" />
                         <path d="m21 21-4.35-4.35" />
@@ -156,7 +156,108 @@
             });
         }
     </script>
+    <!-- SEARCH OVERLAY -->
+    <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true">
+        <div class="search-box">
+            <div class="search-input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.35-4.35" />
+                </svg>
+                <input class="search-input" id="search-input"
+                       type="text" placeholder="Search products…" autocomplete="off" />
+                <button class="search-close" id="search-close">ESC</button>
+            </div>
+            <div class="search-results" id="search-results"></div>
+            <p class="search-hint" id="search-hint">Start typing to search</p>
+        </div>
+    </div>
 
+    <script>
+        /* ── LIVE SEARCH ───────────────────────── */
+        (function () {
+            var overlay   = document.getElementById('search-overlay');
+            var input     = document.getElementById('search-input');
+            var results   = document.getElementById('search-results');
+            var hint      = document.getElementById('search-hint');
+            var trigger   = document.getElementById('search-trigger');
+            var closeBtn  = document.getElementById('search-close');
+            var debounceTimer;
+
+            function openSearch() {
+                overlay.classList.add('open');
+                document.body.style.overflow = 'hidden';
+                setTimeout(function () { input.focus(); }, 50);
+            }
+
+            function closeSearch() {
+                overlay.classList.remove('open');
+                document.body.style.overflow = '';
+                input.value = '';
+                results.innerHTML = '';
+                hint.style.display = 'block';
+            }
+
+            trigger.addEventListener('click', openSearch);
+            closeBtn.addEventListener('click', closeSearch);
+
+            overlay.addEventListener('click', function (e) {
+                if (e.target === overlay) closeSearch();
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') closeSearch();
+                if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                    e.preventDefault();
+                    openSearch();
+                }
+            });
+
+            input.addEventListener('input', function () {
+                clearTimeout(debounceTimer);
+                var q = input.value.trim();
+
+                if (q.length < 2) {
+                    results.innerHTML = '';
+                    hint.style.display = 'block';
+                    return;
+                }
+
+                hint.style.display = 'none';
+                debounceTimer = setTimeout(function () { doSearch(q); }, 280);
+            });
+
+            function doSearch(q) {
+                fetch('/SearchApi?q=' + encodeURIComponent(q))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) { renderResults(data); })
+                    .catch(function () {
+                        results.innerHTML = '<p class="search-no-results">Something went wrong.</p>';
+                    });
+            }
+
+            function renderResults(data) {
+                if (!data.length) {
+                    results.innerHTML = '<p class="search-no-results">No products found.</p>';
+                    return;
+                }
+
+                results.innerHTML = data.map(function (p) {
+                    return '<a href="/Products/Detail/' + p.id + '" class="search-result-item">' +
+                        '<img src="' + p.image + '" alt="' + escHtml(p.name) + '" />' +
+                        '<div>' +
+                            '<div class="search-result-name">' + escHtml(p.name) + '</div>' +
+                            '<div class="search-result-price">EGP ' + Number(p.price).toFixed(2) + '</div>' +
+                        '</div>' +
+                    '</a>';
+                }).join('');
+            }
+
+            function escHtml(s) {
+                return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+            }
+        })();
+    </script>   
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

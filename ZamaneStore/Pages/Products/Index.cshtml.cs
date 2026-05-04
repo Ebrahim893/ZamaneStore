@@ -13,30 +13,42 @@ public class IndexModel : PageModel
     public List<Product> Products { get; private set; } = new();
     public string? SearchTerm { get; private set; }
     public int TotalCount { get; private set; }
+    public int? CategoryId { get; private set; }       
+    public string? CategoryName { get; private set; }
 
-    public async Task OnGetAsync(string? q)
+    public async Task OnGetAsync(string? q, int? categoryId)
     {
-
         SearchTerm = q?.Trim();
+        CategoryId = categoryId;
 
         var query = _db.Products
             .AsNoTracking()
             .Where(p => p.IsActive);
 
+        // ── فلتر الكاتيجوري ──────────────────────────────
+        if (categoryId.HasValue)
+        {
+            query = query.Where(p => p.CategoryId == categoryId.Value);
+
+            // اختياري: اجيب اسم الكاتيجوري للعرض في الهيدر
+            CategoryName = await _db.Categories
+                .Where(c => c.Id == categoryId.Value)
+                .Select(c => c.Name)
+                .FirstOrDefaultAsync();
+        }
+
+        // ── فلتر البحث ───────────────────────────────────
         if (!string.IsNullOrEmpty(SearchTerm))
         {
-            // 1. حول كلمة البحث لسمول
             var lowerSearch = SearchTerm.ToLower();
-
-            // 2. حول حقول البحث لسمول برضه
             query = query.Where(p => p.Name.ToLower().Contains(lowerSearch)
                                   || (p.Description != null && p.Description.ToLower().Contains(lowerSearch)));
         }
 
         TotalCount = await query.CountAsync();
-
         Products = await query
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
     }
+
 }

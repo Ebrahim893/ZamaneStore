@@ -9,10 +9,14 @@
 <div class="zs-page-hero">
     <h1 class="zs-page-title">Catalog</h1>
     <p class="zs-page-sub">
+        @if (!string.IsNullOrEmpty(Model.CategoryName))
+        {
+            <text>@Model.CategoryName — </text>
+        }
         @Model.TotalCount watch@(Model.TotalCount != 1 ? "es" : "")
         @if (!string.IsNullOrEmpty(Model.SearchTerm))
         {
-            <text> for "@Model.SearchTerm"</text>
+            <text>for "@Model.SearchTerm"</text>
         }
     </p>
 </div>
@@ -31,7 +35,10 @@
                autocomplete="off" />
         @if (!string.IsNullOrEmpty(Model.SearchTerm))
         {
-            <a href="/Products" class="zs-search-clear" aria-label="Clear">✕</a>
+            var clearUrl = Model.CategoryId.HasValue
+            ? $"/Products?categoryId={Model.CategoryId}"
+            : "/Products";
+            <a href="@clearUrl" class="zs-search-clear" aria-label="Clear">✕</a>
         }
     </form>
 </div>
@@ -45,7 +52,8 @@
                 <p>No watches found@(Model.SearchTerm != null ? $" for \"{Model.SearchTerm}\"" : "").</p>
                 @if (Model.SearchTerm != null)
                 {
-                    <a href="/Products" class="zs-text-link">Clear search</a>
+                    <a href="@(Model.CategoryId.HasValue ? $"/Products?categoryId={Model.CategoryId}" : "/Products")"
+                       class="zs-text-link">Clear search</a>
                 }
             </div>
         }
@@ -56,7 +64,9 @@
                 {
                     <div class="zs-prod-card">
                         <div class="zs-prod-img-wrap">
-                            <a asp-page="/Products/Detail" asp-route-id="@product.Id">
+                            <a asp-page="/Products/Detail"
+                               asp-route-id="@product.Id"
+                               asp-route-name="@product.Name.ToLower().Replace(" ", "-")">
                                 <img src="@(product.ImagePath ?? "/images/no-image.webp")"
                                      alt="@product.Name"
                                      loading="lazy" />
@@ -90,32 +100,31 @@
     <style>
         /* ── PAGE HERO ─────────────────────────── */
         .zs-page-hero {
-            padding: calc(var(--header-h) + 4rem) 2rem 2.5rem;
+            padding: calc(var(--header-h) + 2rem) 1.5rem 2rem;
             text-align: center;
-            background: var(--dark);
         }
 
         .zs-page-title {
             font-family: var(--font-display);
-            font-size: clamp(2.5rem, 7vw, 5rem);
+            font-size: clamp(1.8rem, 5vw, 3rem);
             font-weight: 300;
             font-style: italic;
             color: var(--white);
             line-height: 1;
-            margin-bottom: .5rem;
+            margin-bottom: .3rem;
         }
 
         .zs-page-sub {
-            font-size: .72rem;
-            letter-spacing: .2em;
+            font-size: .65rem;
+            letter-spacing: .15em;
             text-transform: uppercase;
             color: var(--sand-light);
+            font-weight: bold;
         }
 
         /* ── SEARCH BAR ────────────────────────── */
         .zs-search-bar {
-            background: var(--dark);
-            padding: 0 2rem 2rem;
+            padding: 0 1.5rem 2rem;
             display: flex;
             justify-content: center;
         }
@@ -123,7 +132,7 @@
         .zs-search-form {
             position: relative;
             width: 100%;
-            max-width: 520px;
+            max-width: 420px;
             display: flex;
             align-items: center;
             border: 1px solid rgba(255,255,255,.18);
@@ -131,8 +140,8 @@
         }
 
         .zs-search-icon {
-            width: 16px;
-            height: 16px;
+            width: 15px;
+            height: 15px;
             color: var(--sand-light);
             margin-left: 1rem;
             flex-shrink: 0;
@@ -140,18 +149,18 @@
 
         .zs-search-input {
             flex: 1;
-            padding: .85rem 1rem;
+            padding: .75rem 1rem;
             background: transparent;
             border: none;
             color: var(--white);
             font-family: var(--font-body);
-            font-size: .75rem;
+            font-size: .72rem;
             letter-spacing: .05em;
             outline: none;
         }
 
             .zs-search-input::placeholder {
-                color: rgba(255,255,255,.35);
+                color: rgba(255,255,255,.3);
             }
 
         .zs-search-clear {
@@ -168,9 +177,9 @@
 
         /* ── PAGE BODY ─────────────────────────── */
         .zs-page-body {
-            max-width: 1400px;
+            max-width: 1300px;
             margin: 0 auto;
-            padding: 3rem 2rem 6rem;
+            padding: 2rem 1rem 4rem;
         }
 
         .zs-empty {
@@ -196,7 +205,7 @@
         .zs-catalog-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 1.5rem 1.25rem;
+            gap: 1rem;
         }
 
         @@media (max-width: 1100px) {
@@ -205,22 +214,19 @@
             }
         }
 
-        @@media (max-width: 720px) {
+        @@media (max-width: 768px) {
             .zs-catalog-grid {
                 grid-template-columns: repeat(2, 1fr);
-                gap: 1rem;
-            }
-        }
-
-        @@media (max-width: 380px) {
-            .zs-catalog-grid {
-                grid-template-columns: 1fr;
+                gap: .75rem;
             }
         }
 
         /* ── PRODUCT CARD ──────────────────────── */
         .zs-prod-card {
+            display: block;
             cursor: pointer;
+            color: var(--dark);
+            text-decoration: none;
         }
 
         .zs-prod-img-wrap {
@@ -238,10 +244,9 @@
             }
 
         .zs-prod-card:hover .zs-prod-img-wrap img {
-            transform: scale(1.06);
+            transform: scale(1.05);
         }
 
-        /* reuse .quick-add from site.css */
         .zs-quick-form {
             display: contents;
         }
@@ -259,12 +264,16 @@
         }
 
         @@media (max-width: 600px) {
-            .zs-page-body {
-                padding: 2rem 1.25rem 4rem;
+            .zs-page-hero {
+                padding: calc(var(--header-h) + 1.5rem) 1.25rem 1.5rem;
             }
 
             .zs-search-bar {
                 padding: 0 1.25rem 1.5rem;
+            }
+
+            .zs-page-body {
+                padding: 1.5rem 1rem 3rem;
             }
         }
     </style>
