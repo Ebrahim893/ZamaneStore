@@ -111,6 +111,54 @@
         border-radius: 50rem;
         transition: width 0.4s ease;
     }
+
+    .dash-actions {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+    }
+
+    .btn-refresh {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        padding: .42rem .85rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--muted);
+        font-family: 'DM Mono', monospace;
+        font-size: .72rem;
+        cursor: pointer;
+        transition: background .15s, border-color .15s, color .15s;
+    }
+
+        .btn-refresh:hover {
+            background: #f0f0f0;
+            border-color: #ced4da;
+            color: #444;
+        }
+
+    .btn-analytics {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        padding: .42rem .9rem;
+        background: #1a1a1a;
+        border: 1px solid #1a1a1a;
+        border-radius: 8px;
+        color: #fff;
+        font-size: .72rem;
+        font-family: 'DM Mono', monospace;
+        text-decoration: none;
+        transition: background .15s;
+    }
+
+        .btn-analytics:hover {
+            background: #333;
+            border-color: #333;
+            color: #fff;
+        }
 </style>
 
 @* Date Range Selector *@
@@ -180,8 +228,26 @@
 @* Analytics Dashboard *@
 <div class="container-fluid px-4">
     <div class="dash-header d-flex align-items-center justify-content-between">
-        <h1 class="dash-title"><span class="live-dot"></span> Analytics <span>Dashboard</span></h1>
-        <button class="btn btn-sm" style="background:var(--surface);border:1px solid var(--border);color:var(--muted);font-family:'DM Mono',monospace;font-size:.75rem;" onclick="refreshData()">↻ Refresh</button>
+        <h1 class="dash-title">
+            <span class="live-dot"></span>
+            Analytics <span>Dashboard</span>
+        </h1>
+
+        <div class="dash-actions">
+            <button class="btn-refresh" onclick="refreshData()">
+                <span class="icon">↻</span> Refresh
+            </button>
+            <a class="btn-analytics"
+               href="https://cloud.umami.is/analytics/eu/share/fBBGmgjURWQB0608?date=0day&page=1"
+               target="_blank">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                    <polyline points="15 3 21 3 21 9" />
+                    <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+                Full Analytics
+            </a>
+        </div>
     </div>
     <div class="dash-error" id="errorBanner" style="display:none;">⚠ Failed to load analytics data.</div>
     <div class="period-bar" id="periodBar">

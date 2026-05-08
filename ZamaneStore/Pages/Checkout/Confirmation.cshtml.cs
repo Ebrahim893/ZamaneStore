@@ -10,6 +10,7 @@ namespace ZamaneStore.Pages.Checkout;
 
 public class ConfirmationModel : PageModel
 {
+    public string WhatsAppUrl { get; private set; } = "";
     private readonly AppDbContext _db;
     private readonly IAnalyticsService _analytics;
 
@@ -32,6 +33,11 @@ public class ConfirmationModel : PageModel
 
         if (order is null) return NotFound();
         Order = order;
+        var phoneNumber = "201278073897"; // رقمك
+        var message = $"Hi! My order #{order.Id} has been placed. I'd like to track it.";
+
+        // استخدام WebUtility.UrlEncode عشان يخلي الرسالة مفهومة للمتصفح
+        WhatsAppUrl = $"https://wa.me/{phoneNumber}?text={System.Net.WebUtility.UrlEncode(message)}";
 
         // ── Track CheckoutCompleted — ONCE PER ORDER ───────────────────────
         // TempData persists for exactly one redirect, so the key only

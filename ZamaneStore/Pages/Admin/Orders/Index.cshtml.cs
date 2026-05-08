@@ -15,11 +15,13 @@ public class IndexModel : PageModel
 
     public List<Order> Orders { get; private set; } = new();
     public string? FilterStatus { get; private set; }
+    public string? FilterPhone { get; private set; }
     public string? Message { get; private set; }
 
-    public async Task OnGetAsync(string? status)
+    public async Task OnGetAsync(string? status, string? phone)
     {
         FilterStatus = status;
+        FilterPhone = phone;
 
         var query = _db.Orders
             .AsNoTracking()
@@ -33,6 +35,11 @@ public class IndexModel : PageModel
             Enum.TryParse<OrderStatus>(status, out var parsed))
         {
             query = query.Where(o => o.Status == parsed);
+        }
+
+        if (!string.IsNullOrEmpty(phone))
+        {
+            query = query.Where(o => o.Customer.WhatsApp == phone);
         }
 
         Orders = await query.Take(200).ToListAsync();
@@ -51,14 +58,12 @@ public class IndexModel : PageModel
 
         if (order is null) return NotFound();
 
-        // تحديد الحالات التي تعتبر "نشطة" (يتم خصم المخزون فيها)
         bool IsActiveStatus(OrderStatus s) =>
             s == OrderStatus.Confirmed || s == OrderStatus.Shipped || s == OrderStatus.Delivered;
 
         bool wasActive = IsActiveStatus(order.Status);
         bool isActive = IsActiveStatus(status);
 
-        // إذا انتقل من حالة "غير نشطة" إلى "نشطة" -> خصم المخزون
         if (!wasActive && isActive)
         {
             foreach (var item in order.Items)
@@ -67,7 +72,6 @@ public class IndexModel : PageModel
                     item.Product.StockQuantity -= item.Quantity;
             }
         }
-        // إذا انتقل من حالة "نشطة" إلى "غير نشطة" -> إرجاع المخزون
         else if (wasActive && !isActive)
         {
             foreach (var item in order.Items)
@@ -76,15 +80,12 @@ public class IndexModel : PageModel
                     item.Product.StockQuantity += item.Quantity;
             }
         }
-        // ملاحظة: إذا كان (wasActive && isActive) أو (!wasActive && !isActive) 
-        // لا نحتاج لأي تغيير في المخزون لأن الحالة لا تزال في نفس المجموعة.
 
         order.Status = status;
         order.UpdatedAt = DateTime.UtcNow;
-
         await _db.SaveChangesAsync();
 
         TempData["AdminMsg"] = $"Order #{orderId} updated to '{status}'.";
-        return RedirectToPage(new { status = FilterStatus });
+        return RedirectToPage(new { status = FilterStatus, phone = FilterPhone });
     }
 }

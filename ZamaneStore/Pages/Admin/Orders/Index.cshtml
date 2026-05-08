@@ -23,14 +23,30 @@
     </div>
 }
 
+@if (!string.IsNullOrEmpty(Model.FilterPhone))
+{
+    <div class="alert alert-info d-flex align-items-center justify-content-between py-2 mb-3">
+        <span>
+            <i class="bi bi-funnel-fill me-2"></i>
+            Showing orders for: <strong>@Model.FilterPhone</strong>
+        </span>
+        <a asp-page="/Admin/Orders/Index" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-x-lg me-1"></i>Clear Filter
+        </a>
+    </div>
+}
+
 <div class="d-flex gap-2 flex-wrap mb-4">
     <a asp-page="/Admin/Orders/Index"
+       asp-route-phone="@Model.FilterPhone"
        class="btn btn-sm rounded-pill px-3 @(Model.FilterStatus == null ? "btn-dark" : "btn-outline-secondary")">
         All
     </a>
     @foreach (var s in Enum.GetValues<OrderStatus>())
     {
-        <a asp-page="/Admin/Orders/Index" asp-route-status="@s"
+        <a asp-page="/Admin/Orders/Index"
+           asp-route-status="@s"
+           asp-route-phone="@Model.FilterPhone"
            class="btn btn-sm rounded-pill px-3 @(Model.FilterStatus == s.ToString() ? "btn-dark" : "btn-outline-secondary")">
             @s
         </a>
@@ -68,7 +84,8 @@
                         <td>@order.Items.Count item(s)</td>
                         <td class="text-end fw-semibold">EGP @order.TotalAmount.ToString("N0")</td>
                         <td class="text-center">
-                            <span class="badge rounded-pill px-2 py-1" style="@BadgeStyle(order.Status);font-size:.75rem">
+                            <span class="badge rounded-pill px-2 py-1"
+                                  style="@BadgeStyle(order.Status);font-size:.75rem">
                                 @order.Status
                             </span>
                         </td>
@@ -86,6 +103,7 @@
                                 <form method="post" asp-page-handler="UpdateStatus" class="d-flex gap-1">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="orderId" value="@order.Id" />
+                                    <input type="hidden" name="filterPhone" value="@Model.FilterPhone" />
                                     <select name="newStatus" class="form-select form-select-sm" style="width:100px">
                                         @foreach (var s in Enum.GetValues<OrderStatus>())
                                         {
@@ -121,7 +139,6 @@
                                         </thead>
                                         <tbody>
                                             @{
-                                                // حساب المجموع الفرعي للمنتجات داخل الحلقة
                                                 var subTotal = order.Items.Sum(i => i.LineTotal);
                                                 var shippingFee = order.TotalAmount - subTotal;
                                             }

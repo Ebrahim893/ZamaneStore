@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
 using ZamaneStore.Infrastructure.Cart;
 using ZamaneStore.Modules.Analytics.Models;
@@ -24,37 +25,40 @@ public class DetailModel : PageModel
     [BindProperty]
     public int Quantity { get; set; } = 1;
 
-    /// <summary>
-    /// Idempotency key injected into the form as a hidden field.
-    /// Generated fresh on each GET — consumed and cleared on POST.
-    /// If the user refreshes the order-confirmation page, the POST
-    /// that already ran had a different key, so no duplicate event.
-    /// </summary>
     public string AddToCartKey { get; private set; } = string.Empty;
 
+    // ── GET ───────────────────────────────────────────────────────────────
     public async Task<IActionResult> OnGetAsync(int id)
     {
-        var product = await _db.Products.FindAsync(id);
+        // Include الصور الإضافية بدل FindAsync العادية
+        var product = await _db.Products
+            .Include(p => p.Images.OrderBy(i => i.SortOrder))
+            .FirstOrDefaultAsync(p => p.Id == id);
+
         if (product is null || !product.IsActive) return NotFound();
 
         Product = product;
 
-        // Generate a fresh key for this page load.
-        // Stored in TempData so a page refresh regenerates it.
         AddToCartKey = Guid.NewGuid().ToString();
-        TempData["ATC_Key_" + id] = AddToCartKey;  // keyed by product id
+        TempData["ATC_Key_" + id] = AddToCartKey;
 
         return Page();
     }
 
+    // ── POST: Add to Cart ─────────────────────────────────────────────────
     public async Task<IActionResult> OnPostAddToCartAsync(int id, string addToCartKey)
     {
-        var product = await _db.Products.FindAsync(id);
+        // Include الصور هنا برضو عشان المنتج يكون كامل
+        var product = await _db.Products
+            .Include(p => p.Images.OrderBy(i => i.SortOrder))
+            .FirstOrDefaultAsync(p => p.Id == id);
+
         if (product is null || !product.IsActive) return NotFound();
 
         if (Quantity < 1) Quantity = 1;
         if (Quantity > product.StockQuantity) Quantity = product.StockQuantity;
 
+        // الكارت بيأخذ الصورة الرئيسية بس (ImagePath)
         CartSessionHelper.AddOrUpdate(HttpContext.Session, new CartItem
         {
             ProductId = product.Id,
@@ -64,13 +68,9 @@ public class DetailModel : PageModel
             ImagePath = product.ImagePath
         });
 
-        // ── Track AddToCart with idempotency ───────────────────────────────
-        // FIX: Always generate a fresh GUID so every "Add to Cart" click
-        // is recorded independently. The form key (addToCartKey) was designed
-        // to prevent double-submit on page refresh — but it blocked counting
-        // intentional repeated adds of the same product.
+        // ── Analytics ─────────────────────────────────────────────────────
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
-        var idemKey = Guid.NewGuid().ToString(); // always unique → always recorded
+        var idemKey = Guid.NewGuid().ToString();
 
         await _analytics.TrackEventAsync(new AnalyticsEvent
         {

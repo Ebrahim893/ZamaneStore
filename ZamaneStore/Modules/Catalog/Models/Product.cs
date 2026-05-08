@@ -23,6 +23,7 @@ public class Product
     [Column(TypeName = "decimal(18,2)")]
     [Range(0.01, 999999.99, ErrorMessage = "Price must be greater than zero.")]
     public decimal Price { get; set; }
+
     public int CategoryId { get; set; }
     public Category? Category { get; set; }
 
@@ -30,7 +31,8 @@ public class Product
     public int StockQuantity { get; set; }
 
     /// <summary>
-    /// Relative path to the compressed WebP image, e.g. /uploads/products/abc123.webp
+    /// Relative path to the primary/main compressed WebP image,
+    /// e.g. /uploads/products/abc123.webp
     /// Null when no image has been uploaded yet.
     /// </summary>
     public string? ImagePath { get; set; }
@@ -42,9 +44,14 @@ public class Product
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
     public DateTime? UpdatedAt { get; set; }
 
     // ── Navigation ────────────────────────────────────────────────────────
     public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
+
+    /// <summary>
+    /// Extra gallery images (beyond the main ImagePath).
+    /// Ordered by SortOrder ascending.
+    /// </summary>
+    public ICollection<ProductImage> Images { get; set; } = new List<ProductImage>();
 }

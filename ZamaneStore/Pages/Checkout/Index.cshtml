@@ -1,16 +1,27 @@
 ﻿@page
+
 @model ZamaneStore.Pages.Checkout.IndexModel
+
 @{
     ViewData["Title"] = "Checkout";
 }
 
 @section Head {
     <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/css/intlTelInput.css" />
+    <style>
+        .iti {
+            width: 100%;
+        }
+
+        .iti__field-input {
+            padding-left: 52px !important;
+        }
+    </style>
 }
 
 <section class="checkout-page">
 
-    <!-- Page Header -->
     <div class="checkout-page-header">
         <h1 class="checkout-page-title">Checkout</h1>
         <p class="checkout-page-sub">Secure · Cash on Delivery</p>
@@ -20,10 +31,10 @@
 
         <!-- Left: Customer Form -->
         <div class="checkout-form-col">
+
             <form method="post" id="checkoutForm">
                 @Html.AntiForgeryToken()
 
-                <!-- Personal Details -->
                 <div class="checkout-block">
                     <h2 class="checkout-block-title">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
@@ -41,20 +52,15 @@
 
                         <div class="field-row">
                             <div class="field">
-                                <label asp-for="Input.WhatsApp" class="field-label">
-                                    <svg viewBox="0 0 24 24" fill="currentColor" style="width:12px;height:12px;color:#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" /><path d="M11.999 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.985-1.31A9.945 9.945 0 0 0 12 22c5.523 0 10-4.477 10-10S17.522 2 11.999 2z" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
-                                    WhatsApp Number *
-                                </label>
-                                <input asp-for="Input.WhatsApp" class="field-input"
-                                       placeholder="+20 100 000 0000" type="tel"
-                                       autocomplete="tel" />
+                                <label asp-for="Input.WhatsApp" class="field-label">WhatsApp Number *</label>
+                                <input type="tel" id="phoneDisplay" class="field-input" placeholder="100 000 0000" />
+                                <input type="hidden" asp-for="Input.WhatsApp" id="fullPhoneNumber" />
                                 <span asp-validation-for="Input.WhatsApp" class="field-error"></span>
                             </div>
 
                             <div class="field">
                                 <label asp-for="Input.PostalCode" class="field-label"></label>
-                                <input asp-for="Input.PostalCode" class="field-input"
-                                       placeholder="Optional" />
+                                <input asp-for="Input.PostalCode" class="field-input" placeholder="Optional" />
                             </div>
                         </div>
 
@@ -127,7 +133,6 @@
 
             <h2 class="cart-summary-title">Order Summary</h2>
 
-            <!-- Cart items -->
             <div class="checkout-summary-items">
                 @foreach (var item in Model.CartItems)
                 {
@@ -145,7 +150,6 @@
                 }
             </div>
 
-            <!-- Totals -->
             <div class="cart-summary-rows">
                 <div class="cart-summary-row">
                     <span>Subtotal</span>
@@ -169,23 +173,42 @@
 </section>
 
 @section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/intlTelInput.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/utils.js"></script>
     <script>
-        // Live shipping + total update when governorate changes
-        const subtotal = @Model.SubTotal;
-        const select   = document.getElementById('governorateSelect');
-        const shipEl   = document.getElementById('shippingDisplay');
-        const totalEl  = document.getElementById('totalDisplay');
-        const btnTotal = document.getElementById('btnTotal');
+        // ── المتغيرات ─────────────────────────────────────────────────────
+        const subtotal        = @Model.SubTotal;   // ← مرة واحدة بس ✅
+        const select          = document.getElementById('governorateSelect');
+        const shipEl          = document.getElementById('shippingDisplay');
+        const totalEl         = document.getElementById('totalDisplay');
+        const btnTotal        = document.getElementById('btnTotal');
+        const phoneInputField = document.getElementById('phoneDisplay');
+        const fullPhoneHidden = document.getElementById('fullPhoneNumber');
+        const checkoutForm    = document.getElementById('checkoutForm');
 
+        // ── Phone (intl-tel-input) ────────────────────────────────────────
+        const phoneInput = window.intlTelInput(phoneInputField, {
+            initialCountry: "eg",
+            preferredCountries: ["eg", "sa", "ae", "jo"],
+            separateDialCode: true,
+            utilsScript: "https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/utils.js"
+        });
+
+        checkoutForm.addEventListener('submit', function () {
+            // نحط الرقم الكامل مع كود الدولة في الـ hidden field
+            fullPhoneHidden.value = phoneInput.getNumber(); // e.g. +201001234567
+        });
+
+        // ── Shipping calculator ───────────────────────────────────────────
         select.addEventListener('change', () => {
             const opt  = select.options[select.selectedIndex];
             const rate = parseFloat(opt.dataset.rate || '0');
             const free = parseFloat(opt.dataset.free || '0');
 
             if (!select.value) {
-                shipEl.textContent   = 'Select governorate';
-                shipEl.className     = 'cart-summary-note';
-                totalEl.textContent  = 'EGP ' + fmt(subtotal);
+                shipEl.textContent  = 'Select governorate';
+                shipEl.className    = 'cart-summary-note';
+                totalEl.textContent = 'EGP ' + fmt(subtotal);
                 btnTotal.textContent = fmt(subtotal);
                 return;
             }

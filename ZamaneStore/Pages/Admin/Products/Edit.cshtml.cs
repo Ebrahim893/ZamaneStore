@@ -27,10 +27,12 @@ public class EditModel : PageModel
     public bool IsEdit { get; private set; }
     public string? ExistingImagePath { get; private set; }
 
-    // قائمة التصنيفات للعرض في الـ Dropdown
+    /// <summary>الصور الإضافية الموجودة مسبقاً — للعرض في صفحة التعديل</summary>
+    public List<ProductImage> ExistingImages { get; private set; } = new();
+
     public List<SelectListItem> Categories { get; set; } = new();
 
-    // ── Helper to load categories ─────────────────────────────────────────
+    // ── Helper ────────────────────────────────────────────────────────────
     private async Task LoadCategoriesAsync()
     {
         Categories = await _db.Categories
@@ -39,10 +41,18 @@ public class EditModel : PageModel
             .ToListAsync();
     }
 
+    private async Task LoadExistingImagesAsync(int productId)
+    {
+        ExistingImages = await _db.ProductImages
+            .Where(pi => pi.ProductId == productId)
+            .OrderBy(pi => pi.SortOrder)
+            .ToListAsync();
+    }
+
     // ── GET ───────────────────────────────────────────────────────────────
     public async Task<IActionResult> OnGetAsync(int? id)
     {
-        await LoadCategoriesAsync(); // تحميل القائمة
+        await LoadCategoriesAsync();
 
         if (id is null)
         {
@@ -55,6 +65,8 @@ public class EditModel : PageModel
 
         IsEdit = true;
         ExistingImagePath = product.ImagePath;
+        await LoadExistingImagesAsync(id.Value);
+
         Input = new ProductInput
         {
             Id = product.Id,
@@ -63,7 +75,7 @@ public class EditModel : PageModel
             Price = product.Price,
             StockQuantity = product.StockQuantity,
             IsActive = product.IsActive,
-            CategoryId = product.CategoryId // جلب التصنيف الحالي
+            CategoryId = product.CategoryId
         };
 
         return Page();
@@ -73,17 +85,18 @@ public class EditModel : PageModel
     public async Task<IActionResult> OnPostAsync()
     {
         ModelState.Remove(nameof(Input.ImageFile));
+        ModelState.Remove(nameof(Input.AdditionalImages));
 
         if (!ModelState.IsValid)
         {
-            await LoadCategoriesAsync(); // إعادة تحميل القائمة في حالة فشل الـ Validation
+            await LoadCategoriesAsync();
+            if (Input.Id != 0) await LoadExistingImagesAsync(Input.Id);
             return Page();
         }
 
-        if (Input.Id == 0)
-            return await CreateAsync();
-        else
-            return await UpdateAsync();
+        return Input.Id == 0
+            ? await CreateAsync()
+            : await UpdateAsync();
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -96,10 +109,11 @@ public class EditModel : PageModel
             Price = Input.Price,
             StockQuantity = Input.StockQuantity,
             IsActive = Input.IsActive,
-            CategoryId = Input.CategoryId, // حفظ التصنيف
+            CategoryId = Input.CategoryId,
             CreatedAt = DateTime.UtcNow
         };
 
+        // ── الصورة الرئيسية ──────────────────────────────────────────────
         if (Input.ImageFile is { Length: > 0 })
         {
             try
@@ -115,7 +129,10 @@ public class EditModel : PageModel
         }
 
         _db.Products.Add(product);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(); // محتاج Id الأول عشان نربط الصور
+
+        // ── الصور الإضافية ───────────────────────────────────────────────
+        await SaveAdditionalImagesAsync(product.Id, startSortOrder: 0);
 
         TempData["AdminMsg"] = $"Product '{product.Name}' created successfully.";
         return RedirectToPage("/Admin/Products/Index");
@@ -132,9 +149,10 @@ public class EditModel : PageModel
         product.Price = Input.Price;
         product.StockQuantity = Input.StockQuantity;
         product.IsActive = Input.IsActive;
-        product.CategoryId = Input.CategoryId; // تحديث التصنيف
+        product.CategoryId = Input.CategoryId;
         product.UpdatedAt = DateTime.UtcNow;
 
+        // ── الصورة الرئيسية ──────────────────────────────────────────────
         if (Input.ImageFile is { Length: > 0 })
         {
             try
@@ -150,14 +168,65 @@ public class EditModel : PageModel
                 ExistingImagePath = product.ImagePath;
                 IsEdit = true;
                 await LoadCategoriesAsync();
+                await LoadExistingImagesAsync(product.Id);
                 return Page();
+            }
+        }
+
+        // ── حذف الصور المحددة للحذف ──────────────────────────────────────
+        if (Input.DeleteImageIds.Any())
+        {
+            var toDelete = await _db.ProductImages
+                .Where(pi => Input.DeleteImageIds.Contains(pi.Id) && pi.ProductId == product.Id)
+                .ToListAsync();
+
+            foreach (var img in toDelete)
+            {
+                await _images.DeleteImageAsync(img.ImagePath);
+                _db.ProductImages.Remove(img);
             }
         }
 
         await _db.SaveChangesAsync();
 
+        // ── الصور الإضافية الجديدة ────────────────────────────────────────
+        // نحسب أعلى SortOrder موجود عشان نكمل منه
+        var maxSort = await _db.ProductImages
+            .Where(pi => pi.ProductId == product.Id)
+            .MaxAsync(pi => (int?)pi.SortOrder) ?? -1;
+
+        await SaveAdditionalImagesAsync(product.Id, startSortOrder: maxSort + 1);
+
         TempData["AdminMsg"] = $"Product '{product.Name}' updated successfully.";
         return RedirectToPage("/Admin/Products/Index");
+    }
+
+    // ── Shared helper: رفع الصور الإضافية وحفظها ─────────────────────────
+    private async Task SaveAdditionalImagesAsync(int productId, int startSortOrder)
+    {
+        if (Input.AdditionalImages is not { Count: > 0 }) return;
+
+        int sort = startSortOrder;
+        foreach (var file in Input.AdditionalImages.Where(f => f is { Length: > 0 }))
+        {
+            try
+            {
+                var path = await _images.SaveProductImageAsync(file);
+                _db.ProductImages.Add(new ProductImage
+                {
+                    ProductId = productId,
+                    ImagePath = path,
+                    SortOrder = sort++,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+            catch
+            {
+                // لو صورة واحدة فشلت، نكمل الباقي ولا نوقف العملية كلها
+            }
+        }
+
+        await _db.SaveChangesAsync();
     }
 }
 
@@ -184,10 +253,17 @@ public class ProductInput
 
     [Display(Name = "Category")]
     [Required(ErrorMessage = "Please select a category.")]
-    public int CategoryId { get; set; } // حقل التصنيف
+    public int CategoryId { get; set; }
 
     public bool IsActive { get; set; } = true;
 
-    [Display(Name = "Product Image")]
+    [Display(Name = "Main Product Image")]
     public IFormFile? ImageFile { get; set; }
+
+    /// <summary>صور إضافية تُختار من الفورم (multiple)</summary>
+    [Display(Name = "Additional Images")]
+    public List<IFormFile>? AdditionalImages { get; set; }
+
+    /// <summary>IDs الصور الإضافية المطلوب حذفها (checkboxes في الفورم)</summary>
+    public List<int> DeleteImageIds { get; set; } = new();
 }

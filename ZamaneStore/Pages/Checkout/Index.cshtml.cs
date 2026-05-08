@@ -1,5 +1,8 @@
 ﻿// AFTER:
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using ZamaneStore.Data;
 using ZamaneStore.Infrastructure.Cart;
 using ZamaneStore.Modules.Analytics.Models;
@@ -7,8 +10,6 @@ using ZamaneStore.Modules.Analytics.Services;
 using ZamaneStore.Modules.Orders.Models;
 using ZamaneStore.Modules.Shipping.Models;
 using ZamaneStore.Modules.Shipping.Services;
-using Microsoft.AspNetCore.Mvc;
-using System.ComponentModel.DataAnnotations;
 
 namespace ZamaneStore.Pages.Checkout;
 
@@ -80,18 +81,25 @@ public class IndexModel : PageModel
         ShippingCost = await _shipping.CalculateShippingAsync(Input.Governorate, SubTotal);
         TotalAmount = SubTotal + ShippingCost;
 
-        var customer = new Modules.Orders.Models.Customer
-        {
-            FullName = Input.FullName.Trim(),
-            WhatsApp = Input.WhatsApp.Trim(),
-            Governorate = Input.Governorate,
-            Address = Input.Address.Trim(),
-            PostalCode = Input.PostalCode?.Trim(),
-            CreatedAt = DateTime.UtcNow
-        };
-        _db.Customers.Add(customer);
-        await _db.SaveChangesAsync();
+        // Find or create customer by WhatsApp
+        var phone = Input.WhatsApp.Trim();
+        var customer = await _db.Customers
+            .FirstOrDefaultAsync(c => c.WhatsApp == phone);
 
+        if (customer == null)
+        {
+            customer = new Customer
+            {
+                FullName = Input.FullName.Trim(),
+                WhatsApp = phone,
+                Governorate = Input.Governorate,
+                Address = Input.Address.Trim(),
+                PostalCode = Input.PostalCode?.Trim(),
+                CreatedAt = DateTime.UtcNow
+            };
+            _db.Customers.Add(customer);
+            await _db.SaveChangesAsync();
+        }
         var order = new Modules.Orders.Models.Order
         {
             CustomerId = customer.Id,

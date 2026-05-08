@@ -32,39 +32,31 @@
                 <!-- Description -->
                 <div class="mb-3">
                     <label asp-for="Input.Description" class="form-label fw-semibold">Description</label>
-
-                    <!-- التكست أريا هتكون مخفية عشان تستلم الداتا بس -->
                     <textarea asp-for="Input.Description" id="description-input" style="display:none;"></textarea>
-
-                    <!-- ده المحرر اللي هيظهر لليوزر -->
                     <div id="editor-container" style="height: 250px; border-radius: 0 0 8px 8px;"></div>
-
                     <span asp-validation-for="Input.Description" class="text-danger small"></span>
                 </div>
 
                 <!-- Price + Stock -->
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
-                        <label asp-for="Input.Price" class="form-label fw-semibold">
-                            Price (EGP)
-                        </label>
+                        <label asp-for="Input.Price" class="form-label fw-semibold">Price (EGP)</label>
                         <div class="input-group">
                             <span class="input-group-text">EGP</span>
                             <input asp-for="Input.Price" class="form-control"
-                                   type="number" step="0.01" min="0.01"
-                                   placeholder="0.00" />
+                                   type="number" step="0.01" min="0.01" placeholder="0.00" />
                         </div>
                         <span asp-validation-for="Input.Price" class="text-danger small"></span>
                     </div>
                     <div class="col-md-6">
-                        <label asp-for="Input.StockQuantity" class="form-label fw-semibold">
-                            Stock Quantity
-                        </label>
+                        <label asp-for="Input.StockQuantity" class="form-label fw-semibold">Stock Quantity</label>
                         <input asp-for="Input.StockQuantity" class="form-control"
                                type="number" min="0" placeholder="0" />
                         <span asp-validation-for="Input.StockQuantity" class="text-danger small"></span>
                     </div>
                 </div>
+
+                <!-- Category -->
                 <div class="mb-3">
                     <label asp-for="Input.CategoryId" class="form-label"></label>
                     <select asp-for="Input.CategoryId" asp-items="Model.Categories" class="form-select">
@@ -72,25 +64,27 @@
                     </select>
                     <span asp-validation-for="Input.CategoryId" class="text-danger"></span>
                 </div>
-                <!-- Image Upload -->
+
+                <!-- ════════════════════════════════════════════════════════
+                     MAIN IMAGE
+                ═════════════════════════════════════════════════════════ -->
                 <div class="mb-3">
                     <label asp-for="Input.ImageFile" class="form-label fw-semibold">
-                        Product Image
+                        Main Product Image
                         @if (Model.IsEdit)
                         {
-                            <span class="text-muted fw-normal">(leave blank to keep current)</span>
+                            <span class="text-muted fw-normal small">(leave blank to keep current)</span>
                         }
                     </label>
 
                     @if (Model.IsEdit && !string.IsNullOrEmpty(Model.ExistingImagePath))
                     {
-                        <div class="mb-2">
+                        <div class="mb-2 d-flex align-items-center gap-2">
                             <img src="@Model.ExistingImagePath"
-                                 alt="Current image"
+                                 alt="Current main image"
                                  class="rounded-2"
-                                 style="height:80px;width:80px;object-fit:cover;
-                                            border:2px solid #e9ecef" />
-                            <span class="text-muted small ms-2">Current image</span>
+                                 style="height:80px;width:80px;object-fit:cover;border:2px solid #e9ecef" />
+                            <span class="text-muted small">Current main image</span>
                         </div>
                     }
 
@@ -99,9 +93,63 @@
                            class="form-control"
                            accept="image/jpeg,image/png,image/webp,image/gif" />
                     <div class="form-text">
-                        JPEG, PNG, WebP or GIF · Max 10 MB · Will be converted to WebP 800×800
+                        JPEG, PNG, WebP or GIF · Max 10 MB · Converted to WebP 800×800
                     </div>
                     <span asp-validation-for="Input.ImageFile" class="text-danger small"></span>
+                </div>
+
+                <!-- ════════════════════════════════════════════════════════
+                     ADDITIONAL IMAGES (gallery)
+                ═════════════════════════════════════════════════════════ -->
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Additional Gallery Images</label>
+
+                    @if (Model.IsEdit && Model.ExistingImages.Any())
+                    {
+                        <p class="text-muted small mb-2">
+                            Check the <span class="badge bg-danger">✕</span> on any image to delete it when you save.
+                        </p>
+
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @foreach (var img in Model.ExistingImages)
+                            {
+                                <div class="position-relative" style="width:80px">
+                                    <img src="@img.ImagePath"
+                                         alt="Gallery image"
+                                         class="rounded-2 w-100"
+                                         style="height:80px;object-fit:cover;border:2px solid #e9ecef" />
+
+                                    <!-- Checkbox لحذف الصورة -->
+                                    <div class="position-absolute top-0 end-0 m-1">
+                                        <input type="checkbox"
+                                               name="Input.DeleteImageIds"
+                                               value="@img.Id"
+                                               id="del_@img.Id"
+                                               class="d-none del-check" />
+                                        <label for="del_@img.Id"
+                                               class="del-label"
+                                               title="Mark for deletion"
+                                               style="cursor:pointer;display:flex;align-items:center;
+                                                              justify-content:center;width:22px;height:22px;
+                                                              border-radius:50%;background:rgba(233,69,96,.85);
+                                                              color:#fff;font-size:13px;line-height:1">
+                                            ✕
+                                        </label>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <!-- Upload صور جديدة (multiple) -->
+                    <input asp-for="Input.AdditionalImages"
+                           type="file"
+                           class="form-control"
+                           accept="image/jpeg,image/png,image/webp,image/gif"
+                           multiple />
+                    <div class="form-text">
+                        Select one or more images · Each converted to WebP 800×800
+                    </div>
                 </div>
 
                 <!-- Active toggle -->
@@ -130,33 +178,46 @@
         </div>
     </div>
 </div>
+
 @section Scripts {
-    <!-- Quill library -->
+    <!-- Quill -->
     <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
     <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
 
     <script>
-        // إعداد المحرر
+        // ── Quill editor ──────────────────────────────────────────────────
         var quill = new Quill('#editor-container', {
             theme: 'snow',
             modules: {
                 toolbar: [
                     ['bold', 'italic'],
-                    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                    [{ 'list': 'ordered' }, { 'list': 'bullet' }],
                     ['clean']
                 ]
             }
         });
 
-        // ربط المحرر بالـ textarea المخفية
         var descriptionInput = document.querySelector('#description-input');
-
-        // عند تحميل الصفحة، لو فيه نص قديم حطه في المحرر
         quill.root.innerHTML = descriptionInput.value;
 
-        // عند إرسال الفورم، انقل محتوى المحرر للـ input
-        document.querySelector('form').onsubmit = function() {
+        document.querySelector('form').addEventListener('submit', function () {
             descriptionInput.value = quill.root.innerHTML;
-        };
+        });
+
+        // ── Delete-image toggle: لما تضغط على الـ ✕ تبقى الصورة مظللة ──
+        document.querySelectorAll('.del-check').forEach(function (cb) {
+            cb.addEventListener('change', function () {
+                var wrap = this.closest('.position-relative');
+                var img  = wrap.querySelector('img');
+                var lbl  = wrap.querySelector('.del-label');
+                if (this.checked) {
+                    img.style.opacity = '0.35';
+                    lbl.style.background = 'rgba(108,117,125,.85)'; // grey = مُعلَّمة للحذف
+                } else {
+                    img.style.opacity = '1';
+                    lbl.style.background = 'rgba(233,69,96,.85)';
+                }
+            });
+        });
     </script>
 }

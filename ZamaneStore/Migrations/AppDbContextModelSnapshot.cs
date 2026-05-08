@@ -357,6 +357,36 @@ namespace ZamaneStore.Migrations
                     b.ToTable("Products");
                 });
 
+            modelBuilder.Entity("ZamaneStore.Modules.Catalog.Models.ProductImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ImagePath")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductId", "SortOrder");
+
+                    b.ToTable("ProductImages");
+                });
+
             modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.Customer", b =>
                 {
                     b.Property<int>("Id")
@@ -716,6 +746,17 @@ namespace ZamaneStore.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("ZamaneStore.Modules.Catalog.Models.ProductImage", b =>
+                {
+                    b.HasOne("ZamaneStore.Modules.Catalog.Models.Product", "Product")
+                        .WithMany("Images")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.Order", b =>
                 {
                     b.HasOne("ZamaneStore.Modules.Orders.Models.Customer", "Customer")
@@ -758,6 +799,8 @@ namespace ZamaneStore.Migrations
 
             modelBuilder.Entity("ZamaneStore.Modules.Catalog.Models.Product", b =>
                 {
+                    b.Navigation("Images");
+
                     b.Navigation("OrderItems");
                 });
 

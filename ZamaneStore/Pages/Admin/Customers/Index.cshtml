@@ -1,0 +1,80 @@
+﻿@page
+@model ZamaneStore.Pages.Admin.Customers.IndexModel
+@{
+    ViewData["Title"] = "Customers";
+    Layout = "_AdminLayout";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Customers</h2>
+        <small class="text-muted">@Model.Customers.Count unique customers</small>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Name</th>
+                        <th>WhatsApp</th>
+                        <th>Governorate</th>
+                        <th class="text-center">Orders</th>
+                        <th class="text-end">Total Spent</th>
+                        <th>Last Order</th>
+                        <th>Joined</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Customers)
+                    {
+                        <tr>
+                            <td class="text-muted small">@c.Id</td>
+                            <td>
+                                <a asp-page="/Admin/Orders/Index"
+                                   asp-route-phone="@c.WhatsApp"
+                                   class="fw-semibold text-decoration-none text-dark">
+                                    @c.FullName <i class="bi bi-box-arrow-up-right ms-1 small text-muted"></i>
+                                </a>
+                            </td>
+                            <td>
+                                <a href="https://wa.me/@(c.WhatsApp.Replace("+", "").Replace(" ", ""))"
+                                   target="_blank"
+                                   class="text-success text-decoration-none">
+                                    <i class="bi bi-whatsapp me-1"></i>@c.WhatsApp
+                                </a>
+                            </td>
+                            <td>@c.Governorate</td>
+                            <td class="text-center">
+                                <span class="badge bg-primary rounded-pill">@c.OrderCount</span>
+                            </td>
+                            <td class="text-end fw-semibold">
+                                @c.TotalSpent.ToString("N2") EGP
+                            </td>
+                            <td class="text-muted small">
+                                @(c.LastOrderAt.HasValue
+                                                            ? c.LastOrderAt.Value.ToString("dd MMM yyyy")
+                                                            : "—")
+                        </td>
+                        <td class="text-muted small">
+                            @c.CreatedAt.ToString("dd MMM yyyy")
+                        </td>
+                    </tr>
+                                        }
+
+                    @if (!Model.Customers.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                No customers yet.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

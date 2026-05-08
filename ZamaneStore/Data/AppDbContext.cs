@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
     // ── Catalog ───────────────────────────────────────────────────────────
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>(); // ← جديد
 
     // ── Orders ────────────────────────────────────────────────────────────
     public DbSet<Customer> Customers => Set<Customer>();
@@ -28,9 +29,6 @@ public class AppDbContext : DbContext
     public DbSet<AnalyticsDailySnapshot> AnalyticsDailySnapshots => Set<AnalyticsDailySnapshot>();
     public DbSet<AnalyticsProductStats> AnalyticsProductStats => Set<AnalyticsProductStats>();
 
-    // ── Legacy ────────────────────────────────────────────────────────────
-    // public DbSet<AnalyticsLog> AnalyticsLogs => Set<AnalyticsLog>(); // Keep commented if you need to migrate old data
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -44,6 +42,18 @@ public class AppDbContext : DbContext
              .WithMany(c => c.Products)
              .HasForeignKey(p => p.CategoryId)
              .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── ProductImage ──────────────────────────────────────────────────
+        modelBuilder.Entity<ProductImage>(e =>
+        {
+            e.HasOne(pi => pi.Product)
+             .WithMany(p => p.Images)
+             .HasForeignKey(pi => pi.ProductId)
+             .OnDelete(DeleteBehavior.Cascade); // لو حذفنا المنتج، الصور تتحذف معاه
+
+            e.HasIndex(pi => pi.ProductId);
+            e.HasIndex(pi => new { pi.ProductId, pi.SortOrder });
         });
 
         // ── Category ──────────────────────────────────────────────────────

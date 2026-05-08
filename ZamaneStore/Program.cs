@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
+using ZamaneStore.Infrastructure.Cart;
 using ZamaneStore.Infrastructure.Services;
 using ZamaneStore.Modules.Shipping.Services;
 using ZamaneStore.Services;
@@ -40,6 +41,7 @@ builder.Services.AddSession(options =>
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.Name = ".ZamaneStore.Session";
 });
+builder.Services.AddHttpContextAccessor(); // ← أضف ده
 
 // ── Authentication ────────────────────────────────────────────────────────
 builder.Services.AddAuthentication("ZamaneAdminCookies")
@@ -101,6 +103,8 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.UseRouting();
 app.UseSession();
+var accessor = app.Services.GetRequiredService<IHttpContextAccessor>();
+CartSessionHelper.Initialize(accessor);
 
 
 app.UseAuthentication();

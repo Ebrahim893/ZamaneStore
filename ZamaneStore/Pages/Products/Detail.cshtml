@@ -3,6 +3,14 @@
 @{
     ViewData["Title"] = Model.Product.Name;
     ViewData["Description"] = Model.Product.Description?.Substring(0, Math.Min(Model.Product.Description.Length, 160));
+
+    // نجمع كل الصور: الرئيسية + الإضافية
+    var allImages = new List<string>();
+    if (!string.IsNullOrEmpty(Model.Product.ImagePath))
+        allImages.Add(Model.Product.ImagePath);
+    allImages.AddRange(Model.Product.Images.Select(i => i.ImagePath));
+
+    var mainImage = allImages.FirstOrDefault() ?? "/images/no-image.webp";
 }
 
 @section Head {
@@ -22,15 +30,37 @@
 
     <div class="detail-layout">
 
-        <!-- Left: Product Image -->
+        <!-- ══ Left: Image Gallery ══════════════════════════════════════ -->
         <div class="detail-img-col">
+
+            <!-- الصورة الكبيرة الرئيسية -->
             <div class="detail-img-wrap">
-                <img src="@(Model.Product.ImagePath ?? "/images/no-image.webp")"
+                <img id="mainProductImg"
+                     src="@mainImage"
                      alt="@Model.Product.Name" />
             </div>
+
+            <!-- Thumbnails — تظهر بس لو في أكتر من صورة -->
+            @if (allImages.Count > 1)
+            {
+                <div class="detail-thumbnails">
+                    @for (int i = 0; i < allImages.Count; i++)
+                    {
+                        <button type="button"
+                                class="detail-thumb-btn @(i == 0 ? "active" : "")"
+                                onclick="switchImage(this, '@allImages[i]')"
+                                aria-label="Image @(i + 1)">
+                            <img src="@allImages[i]"
+                                 alt="@Model.Product.Name — view @(i + 1)"
+                                 loading="lazy" />
+                        </button>
+                    }
+                </div>
+            }
+
         </div>
 
-        <!-- Right: Info + Add to Cart -->
+        <!-- ══ Right: Info + Add to Cart ══════════════════════════════ -->
         <div class="detail-info-col">
 
             <h1 class="detail-name">@Model.Product.Name</h1>
@@ -53,7 +83,6 @@
                 </span>
             }
 
-            <!-- Divider -->
             <div class="detail-divider"></div>
 
             <!-- Description -->
@@ -157,30 +186,81 @@
             </button>
         </form>
     </div>
-
-    <script>
-        (function () {
-            var bar    = document.getElementById('stickyCartBar');
-            var anchor = document.getElementById('inlineCartBtn');
-            var max    = @Model.Product.StockQuantity;
-
-            if (!bar || !anchor) return;
-
-            // Show / hide based on inline button visibility
-            var observer = new IntersectionObserver(function (entries) {
-                entries.forEach(function (entry) {
-                    bar.classList.toggle('visible', !entry.isIntersecting);
-                });
-            }, { threshold: 0 });
-
-            observer.observe(anchor);
-
-            // Qty stepper
-            window.stickyQtyChange = function (delta) {
-                var input = document.getElementById('stickyQty');
-                var val   = parseInt(input.value, 10) + delta;
-                input.value = Math.min(max, Math.max(1, val));
-            };
-        })();
-    </script>
 }
+
+<!-- ─── CSS للـ thumbnails (مضافة inline عشان مش محتاجة ملف منفصل) ── -->
+<style>
+    .detail-thumbnails {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+    }
+
+    .detail-thumb-btn {
+        padding: 0;
+        border: 2px solid #e9ecef;
+        border-radius: 8px;
+        background: none;
+        cursor: pointer;
+        transition: border-color .2s, opacity .2s;
+        overflow: hidden;
+        width: 68px;
+        height: 68px;
+        flex-shrink: 0;
+    }
+
+        .detail-thumb-btn img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .detail-thumb-btn:hover {
+            border-color: #adb5bd;
+        }
+
+        .detail-thumb-btn.active {
+            border-color: #e94560;
+            opacity: 1;
+        }
+
+        .detail-thumb-btn:not(.active) {
+            opacity: .75;
+        }
+</style>
+
+<script>
+    // ── Gallery switcher ──────────────────────────────────────────────────
+    function switchImage(btn, src) {
+        document.getElementById('mainProductImg').src = src;
+        document.querySelectorAll('.detail-thumb-btn').forEach(function (b) {
+            b.classList.remove('active');
+        });
+        btn.classList.add('active');
+    }
+
+    // ── Sticky bar ────────────────────────────────────────────────────────
+    (function () {
+        var bar    = document.getElementById('stickyCartBar');
+        var anchor = document.getElementById('inlineCartBtn');
+        var max    = @Model.Product.StockQuantity;
+
+        if (!bar || !anchor) return;
+
+        var observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                bar.classList.toggle('visible', !entry.isIntersecting);
+            });
+        }, { threshold: 0 });
+
+        observer.observe(anchor);
+
+        window.stickyQtyChange = function (delta) {
+            var input = document.getElementById('stickyQty');
+            var val   = parseInt(input.value, 10) + delta;
+            input.value = Math.min(max, Math.max(1, val));
+        };
+    })();
+</script>
