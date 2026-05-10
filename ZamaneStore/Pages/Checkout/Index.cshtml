@@ -1,5 +1,4 @@
 ﻿@page
-
 @model ZamaneStore.Pages.Checkout.IndexModel
 
 @{
@@ -10,13 +9,11 @@
     <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/css/intlTelInput.css" />
     <style>
-        .iti {
-            width: 100%;
-        }
+        .iti { width: 100%; }
+        .iti__field-input { padding-left: 52px !important; }
 
-        .iti__field-input {
-            padding-left: 52px !important;
-        }
+        .promo-success { color: #065f46; background: #d1fae5; border-radius: 6px; padding: 6px 10px; }
+        .promo-error   { color: #991b1b; background: #fee2e2; border-radius: 6px; padding: 6px 10px; }
     </style>
 }
 
@@ -29,15 +26,19 @@
 
     <div class="checkout-layout">
 
-        <!-- Left: Customer Form -->
+        <!-- ══ Left: Customer Form ══════════════════════════════════════════ -->
         <div class="checkout-form-col">
 
             <form method="post" id="checkoutForm">
                 @Html.AntiForgeryToken()
 
+                <!-- Your Details -->
                 <div class="checkout-block">
                     <h2 class="checkout-block-title">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
                         Your Details
                     </h2>
 
@@ -57,7 +58,6 @@
                                 <input type="hidden" asp-for="Input.WhatsApp" id="fullPhoneNumber" />
                                 <span asp-validation-for="Input.WhatsApp" class="field-error"></span>
                             </div>
-
                             <div class="field">
                                 <label asp-for="Input.PostalCode" class="field-label"></label>
                                 <input asp-for="Input.PostalCode" class="field-input" placeholder="Optional" />
@@ -71,8 +71,8 @@
                                 @foreach (var rate in Model.ShippingRates)
                                 {
                                     var shippingLabel = rate.FreeShippingAbove > 0
-                                    ? $"EGP {rate.Rate} (Free above EGP {rate.FreeShippingAbove})"
-                                    : $"EGP {rate.Rate}";
+                                        ? $"EGP {rate.Rate} (Free above EGP {rate.FreeShippingAbove})"
+                                        : $"EGP {rate.Rate}";
                                     <option value="@rate.Governorate"
                                             data-rate="@rate.Rate"
                                             data-free="@rate.FreeShippingAbove">
@@ -102,15 +102,44 @@
                     </div>
                 </div>
 
+                <!-- Promo Code -->
+                <div class="checkout-block">
+                    <h2 class="checkout-block-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M9 14l6-6M9.5 9a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0zm5 5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z"/>
+                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        </svg>
+                        Promo Code
+                    </h2>
+                    <div class="d-flex gap-2">
+                        <input type="text" id="promoInput" class="field-input"
+                               placeholder="Enter promo code"
+                               style="text-transform:uppercase;letter-spacing:.05em" />
+                        <input type="hidden" asp-for="Input.PromoCode" id="promoHidden" />
+                        <button type="button" id="applyPromoBtn"
+                                class="btn btn-outline-secondary px-3 flex-shrink-0">
+                            Apply
+                        </button>
+                    </div>
+                    <div id="promoMessage" class="mt-2 small" style="display:none"></div>
+                </div>
+
                 <!-- Payment Method -->
                 <div class="checkout-block">
                     <h2 class="checkout-block-title">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="15" height="13" rx="1" /><path d="M16 8h4l3 3v5h-7V8z" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <rect x="1" y="3" width="15" height="13" rx="1" />
+                            <path d="M16 8h4l3 3v5h-7V8z" />
+                            <circle cx="5.5" cy="18.5" r="2.5" />
+                            <circle cx="18.5" cy="18.5" r="2.5" />
+                        </svg>
                         Payment Method
                     </h2>
                     <div class="cod-block">
                         <div class="cod-check">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
                         </div>
                         <div>
                             <p class="cod-title">Cash on Delivery</p>
@@ -121,14 +150,18 @@
 
                 <!-- Submit -->
                 <button type="submit" class="checkout-submit">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                        <line x1="3" y1="6" x2="21" y2="6" />
+                        <path d="M16 10a4 4 0 0 1-8 0" />
+                    </svg>
                     Place Order — EGP <span id="btnTotal">@Model.TotalAmount.ToString("N0")</span>
                 </button>
 
             </form>
         </div>
 
-        <!-- Right: Order Summary -->
+        <!-- ══ Right: Order Summary ══════════════════════════════════════════ -->
         <aside class="checkout-summary">
 
             <h2 class="cart-summary-title">Order Summary</h2>
@@ -159,6 +192,11 @@
                     <span>Shipping</span>
                     <span id="shippingDisplay" class="cart-summary-note">Select governorate</span>
                 </div>
+                <!-- صف الخصم — مخفي لحد ما يتطبق كود -->
+                <div class="cart-summary-row text-success" id="discountRow" style="display:none">
+                    <span>Discount (<span id="discountLabel"></span>)</span>
+                    <span id="discountDisplay">— EGP 0</span>
+                </div>
             </div>
 
             <div class="cart-summary-total">
@@ -176,8 +214,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/intlTelInput.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/utils.js"></script>
     <script>
-        // ── المتغيرات ─────────────────────────────────────────────────────
-        const subtotal        = @Model.SubTotal;   // ← مرة واحدة بس ✅
+        // ── المتغيرات الأساسية ────────────────────────────────────────────
+        const subtotal        = @Model.SubTotal;
         const select          = document.getElementById('governorateSelect');
         const shipEl          = document.getElementById('shippingDisplay');
         const totalEl         = document.getElementById('totalDisplay');
@@ -186,42 +224,88 @@
         const fullPhoneHidden = document.getElementById('fullPhoneNumber');
         const checkoutForm    = document.getElementById('checkoutForm');
 
+        let appliedDiscount = 0;
+
         // ── Phone (intl-tel-input) ────────────────────────────────────────
         const phoneInput = window.intlTelInput(phoneInputField, {
-            initialCountry: "eg",
+            initialCountry:     "eg",
             preferredCountries: ["eg", "sa", "ae", "jo"],
-            separateDialCode: true,
+            separateDialCode:   true,
             utilsScript: "https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/utils.js"
         });
 
         checkoutForm.addEventListener('submit', function () {
-            // نحط الرقم الكامل مع كود الدولة في الـ hidden field
-            fullPhoneHidden.value = phoneInput.getNumber(); // e.g. +201001234567
+            fullPhoneHidden.value = phoneInput.getNumber();
         });
 
-        // ── Shipping calculator ───────────────────────────────────────────
-        select.addEventListener('change', () => {
-            const opt  = select.options[select.selectedIndex];
-            const rate = parseFloat(opt.dataset.rate || '0');
-            const free = parseFloat(opt.dataset.free || '0');
+        // ── حساب الإجمالي ─────────────────────────────────────────────────
+        function recalcTotal() {
+            const opt      = select.options[select.selectedIndex];
+            const rate     = parseFloat(opt.dataset?.rate || '0');
+            const free     = parseFloat(opt.dataset?.free || '0');
+            let   shipping = 0;
 
             if (!select.value) {
-                shipEl.textContent  = 'Select governorate';
-                shipEl.className    = 'cart-summary-note';
-                totalEl.textContent = 'EGP ' + fmt(subtotal);
-                btnTotal.textContent = fmt(subtotal);
+                shipEl.textContent = 'Select governorate';
+                shipEl.className   = 'cart-summary-note';
+            } else {
+                shipping           = (free > 0 && subtotal >= free) ? 0 : rate;
+                shipEl.textContent = shipping === 0 ? 'Free 🎉' : 'EGP ' + fmt(shipping);
+                shipEl.className   = shipping === 0 ? 'shipping-free' : '';
+            }
+
+            const total          = subtotal - appliedDiscount + shipping;
+            totalEl.textContent  = 'EGP ' + fmt(total);
+            btnTotal.textContent = fmt(total);
+        }
+
+        select.addEventListener('change', recalcTotal);
+
+        // ── Promo Code ────────────────────────────────────────────────────
+        document.getElementById('applyPromoBtn').addEventListener('click', async () => {
+            const code = document.getElementById('promoInput').value.trim();
+
+            if (!code) {
+                showPromoMsg('Please enter a promo code.', false);
                 return;
             }
 
-            let shipping = rate;
-            if (free > 0 && subtotal >= free) shipping = 0;
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
 
-            shipEl.textContent   = shipping === 0 ? 'Free 🎉' : 'EGP ' + fmt(shipping);
-            shipEl.className     = shipping === 0 ? 'shipping-free' : '';
-            const total          = subtotal + shipping;
-            totalEl.textContent  = 'EGP ' + fmt(total);
-            btnTotal.textContent = fmt(total);
+            const res  = await fetch('?handler=ValidatePromo', {
+                method:  'POST',
+                headers: {
+                    'Content-Type':               'application/x-www-form-urlencoded',
+                    'RequestVerificationToken':   token
+                },
+                body: `code=${encodeURIComponent(code)}&subtotal=${subtotal}`
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                appliedDiscount = data.discount;
+                document.getElementById('promoHidden').value          = code;
+                document.getElementById('discountLabel').textContent  = data.discountText;
+                document.getElementById('discountDisplay').textContent = '— EGP ' + fmt(data.discount);
+                document.getElementById('discountRow').style.display  = '';
+                showPromoMsg(data.message, true);
+            } else {
+                appliedDiscount = 0;
+                document.getElementById('promoHidden').value         = '';
+                document.getElementById('discountRow').style.display = 'none';
+                showPromoMsg(data.message, false);
+            }
+
+            recalcTotal();
         });
+
+        function showPromoMsg(msg, success) {
+            const el      = document.getElementById('promoMessage');
+            el.textContent = msg;
+            el.className   = 'mt-2 small ' + (success ? 'promo-success' : 'promo-error');
+            el.style.display = '';
+        }
 
         function fmt(n) {
             return n.toLocaleString('en-EG', { minimumFractionDigits: 0, maximumFractionDigits: 0 });

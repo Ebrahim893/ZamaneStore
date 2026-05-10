@@ -2,46 +2,36 @@
 @model ZamaneStore.Pages.Admin.Orders.PrintModel
 @{
     Layout = null;
-
-    // حساب المجموع الفرعي (مجموع أسعار المنتجات فقط)
-    decimal subTotal = Model.Order.Items.Sum(i => i.LineTotal);
-    // حساب قيمة الشحن كفرق بين الإجمالي الكلي ومجموع المنتجات
-    decimal shippingFee = Model.Order.TotalAmount - subTotal;
+    decimal subTotal    = Model.Order.Items.Sum(i => i.LineTotal);
+    decimal discount    = Model.Order.DiscountAmount;
+    decimal shippingFee = Model.Order.TotalAmount - subTotal + discount;
 }
-
 <!DOCTYPE html>
 <html>
 <head>
     <title>Invoice #@Model.Order.Id</title>
     <link href="~/lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" />
     <style>
-        body {
-            background: #fff;
-            font-family: sans-serif;
-        }
-
+        body { background: #fff; font-family: sans-serif; }
         .invoice-box {
             max-width: 800px;
             margin: 20px auto;
             padding: 30px;
             border: 1px solid #eee;
         }
-
-        @@media print {
-            .no-print {
-                display: none;
-            }
-        }
+        @@media print { .no-print { display: none; } }
     </style>
 </head>
 <body onload="window.print()">
     <div class="invoice-box">
+
         <div class="d-flex justify-content-between mb-4 no-print">
             <button onclick="window.history.back()" class="btn btn-secondary">Back</button>
             <button onclick="window.print()" class="btn btn-primary">Print Now</button>
         </div>
 
         <h2 class="mb-4">Invoice #@Model.Order.Id</h2>
+
         <div class="row mb-4">
             <div class="col-6">
                 <strong>Customer Details:</strong><br />
@@ -81,6 +71,21 @@
                     <td colspan="3" class="text-end">Subtotal:</td>
                     <td class="text-end">EGP @subTotal.ToString("N0")</td>
                 </tr>
+
+                @if (discount > 0)
+                {
+                    <tr class="text-success">
+                        <td colspan="3" class="text-end">
+                            Discount
+                            @if (Model.Order.PromoCode != null)
+                            {
+                                <span class="badge bg-success ms-1">@Model.Order.PromoCode.Code</span>
+                            }:
+                        </td>
+                        <td class="text-end">— EGP @discount.ToString("N0")</td>
+                    </tr>
+                }
+
                 <tr>
                     <td colspan="3" class="text-end">Shipping Fee:</td>
                     <td class="text-end">EGP @shippingFee.ToString("N0")</td>
@@ -91,6 +96,7 @@
                 </tr>
             </tfoot>
         </table>
+
     </div>
 </body>
 </html>

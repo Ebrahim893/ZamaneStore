@@ -1,5 +1,4 @@
-﻿// AFTER:
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
@@ -8,7 +7,6 @@ using ZamaneStore.Infrastructure.Cart;
 using ZamaneStore.Modules.Analytics.Models;
 using ZamaneStore.Modules.Analytics.Services;
 using ZamaneStore.Modules.Orders.Models;
-using ZamaneStore.Modules.Shipping.Models;
 using ZamaneStore.Modules.Shipping.Services;
 
 namespace ZamaneStore.Pages.Checkout;
@@ -44,7 +42,6 @@ public class IndexModel : PageModel
         SubTotal = CartItems.Sum(c => c.LineTotal);
         TotalAmount = SubTotal;
 
-        // ✅ ADD THIS — track each cart item as a CheckoutStarted event
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
         foreach (var item in CartItems)
         {
@@ -61,8 +58,49 @@ public class IndexModel : PageModel
                 Quantity = item.Quantity
             });
         }
-
         return Page();
+    }
+
+    // ── AJAX: التحقق من الكود ─────────────────────────────────────────────
+    public async Task<IActionResult> OnPostValidatePromoAsync(string code, decimal subtotal)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            return new JsonResult(new { success = false, message = "Please enter a promo code." });
+
+        var promo = await _db.PromoCodes
+            .FirstOrDefaultAsync(p => p.Code.ToUpper() == code.ToUpper().Trim() && p.IsActive);
+
+        if (promo == null)
+            return new JsonResult(new { success = false, message = "Invalid or expired promo code." });
+
+        if (promo.ExpiresAt.HasValue && promo.ExpiresAt < DateTime.UtcNow)
+            return new JsonResult(new { success = false, message = "This promo code has expired." });
+
+        if (promo.MaxUses.HasValue && promo.UsedCount >= promo.MaxUses)
+            return new JsonResult(new { success = false, message = "This promo code has reached its usage limit." });
+
+        if (subtotal < promo.MinOrderAmount)
+            return new JsonResult(new
+            {
+                success = false,
+                message = $"Minimum order amount for this code is EGP {promo.MinOrderAmount:N0}."
+            });
+
+        var discount = promo.DiscountType == DiscountType.Percentage
+            ? Math.Round(subtotal * promo.DiscountValue / 100, 2)
+            : promo.DiscountValue;
+
+        discount = Math.Min(discount, subtotal);
+
+        return new JsonResult(new
+        {
+            success = true,
+            discount = discount,
+            discountText = promo.DiscountType == DiscountType.Percentage
+                           ? $"{promo.DiscountValue:N0}% off"
+                           : $"EGP {promo.DiscountValue:N0} off",
+            message = "Promo code applied successfully!"
+        });
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -79,12 +117,36 @@ public class IndexModel : PageModel
 
         SubTotal = CartItems.Sum(c => c.LineTotal);
         ShippingCost = await _shipping.CalculateShippingAsync(Input.Governorate, SubTotal);
-        TotalAmount = SubTotal + ShippingCost;
 
-        // Find or create customer by WhatsApp
+        // ── التحقق من الكود في السيرفر (أمان) ────────────────────────────
+        decimal discountAmount = 0;
+        PromoCode? promoCode = null;
+
+        if (!string.IsNullOrWhiteSpace(Input.PromoCode))
+        {
+            promoCode = await _db.PromoCodes
+                .FirstOrDefaultAsync(p =>
+                    p.Code.ToUpper() == Input.PromoCode.ToUpper().Trim() &&
+                    p.IsActive);
+
+            if (promoCode != null &&
+                (!promoCode.ExpiresAt.HasValue || promoCode.ExpiresAt >= DateTime.UtcNow) &&
+                (!promoCode.MaxUses.HasValue || promoCode.UsedCount < promoCode.MaxUses) &&
+                SubTotal >= promoCode.MinOrderAmount)
+            {
+                discountAmount = promoCode.DiscountType == DiscountType.Percentage
+                    ? Math.Round(SubTotal * promoCode.DiscountValue / 100, 2)
+                    : promoCode.DiscountValue;
+
+                discountAmount = Math.Min(discountAmount, SubTotal);
+            }
+        }
+
+        TotalAmount = SubTotal - discountAmount + ShippingCost;
+
+        // ── Find or create customer ───────────────────────────────────────
         var phone = Input.WhatsApp.Trim();
-        var customer = await _db.Customers
-            .FirstOrDefaultAsync(c => c.WhatsApp == phone);
+        var customer = await _db.Customers.FirstOrDefaultAsync(c => c.WhatsApp == phone);
 
         if (customer == null)
         {
@@ -100,17 +162,20 @@ public class IndexModel : PageModel
             _db.Customers.Add(customer);
             await _db.SaveChangesAsync();
         }
-        var order = new Modules.Orders.Models.Order
+
+        var order = new Order
         {
             CustomerId = customer.Id,
             SubTotal = SubTotal,
+            DiscountAmount = discountAmount,
             ShippingCost = ShippingCost,
             TotalAmount = TotalAmount,
-            Status = Modules.Orders.Models.OrderStatus.Pending,
+            PromoCodeId = promoCode?.Id,
+            Status = OrderStatus.Pending,
             PaymentMethod = "Cash on Delivery",
             Notes = Input.Notes?.Trim(),
             CreatedAt = DateTime.UtcNow,
-            Items = CartItems.Select(c => new Modules.Orders.Models.OrderItem
+            Items = CartItems.Select(c => new OrderItem
             {
                 ProductId = c.ProductId,
                 UnitPrice = c.Price,
@@ -118,24 +183,19 @@ public class IndexModel : PageModel
             }).ToList()
         };
         _db.Orders.Add(order);
+
+        if (promoCode != null)
+            promoCode.UsedCount++;
+
         await _db.SaveChangesAsync();
 
         CartSessionHelper.ClearCart(HttpContext.Session);
-
-        // ── Set CheckoutCompleted key in TempData ──────────────────────────
-        // TempData survives exactly ONE redirect. The Confirmation page reads
-        // this key and uses it as the idempotency key for the completion event.
-        // A subsequent page refresh clears TempData → no double-counting.
         TempData["CheckoutKey_" + order.Id] = Guid.NewGuid().ToString();
 
         return RedirectToPage("/Checkout/Confirmation", new { orderId = order.Id });
     }
 }
 
-// Simple view-model for the checkout form used by the Razor page.
-// Placed in the same namespace/file so the page can bind to it.
-// You can move this to a dedicated folder (e.g. Modules/Checkout/Models or Pages/Checkout/Models)
-// if you prefer a separate file.
 public class CheckoutInput
 {
     [Required]
@@ -158,4 +218,6 @@ public class CheckoutInput
 
     [MaxLength(1000)]
     public string? Notes { get; set; }
+
+    public string? PromoCode { get; set; }
 }

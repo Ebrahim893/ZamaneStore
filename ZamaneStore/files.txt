@@ -33,6 +33,7 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models\Customer.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models\Order.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models\OrderItem.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models\PromoCode.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Shipping\Models
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Shipping\Services
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Shipping\Models\ShippingRate.cs
@@ -60,6 +61,7 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Categories
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Customers
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Orders
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Products
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\PromoCodes
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Dashboard.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Dashboard.cshtml.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Login.cshtml
@@ -82,6 +84,10 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Products\Edit.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Products\Edit.cshtml.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Products\Index.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Products\Index.cshtml.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\PromoCodes\Create.cshtml
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\PromoCodes\Create.cshtml.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\PromoCodes\Index.cshtml
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\PromoCodes\Index.cshtml.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Cart\Index.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Cart\Index.cshtml.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Checkout\Confirmation.cshtml

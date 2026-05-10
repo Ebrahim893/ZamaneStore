@@ -1,0 +1,96 @@
+﻿@page
+@model ZamaneStore.Pages.Admin.PromoCodes.CreateModel
+@using ZamaneStore.Modules.Orders.Models
+@{
+    ViewData["Title"] = "New Promo Code";
+    Layout = "_AdminLayout";
+}
+
+<div class="d-flex align-items-center gap-3 mb-4">
+    <a asp-page="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left"></i>
+    </a>
+    <h2 class="fw-bold mb-0">New Promo Code</h2>
+</div>
+
+<div class="card border-0 shadow-sm" style="max-width:560px">
+    <div class="card-body p-4">
+        <form method="post">
+            @Html.AntiForgeryToken()
+
+            <!-- Code -->
+            <div class="mb-3">
+                <label asp-for="Input.Code" class="form-label fw-semibold"></label>
+                <input asp-for="Input.Code" class="form-control font-monospace text-uppercase"
+                       placeholder="e.g. SAVE20" style="letter-spacing:.1em" />
+                <span asp-validation-for="Input.Code" class="text-danger small"></span>
+            </div>
+
+            <!-- Discount Type -->
+            <div class="mb-3">
+                <label asp-for="Input.DiscountType" class="form-label fw-semibold"></label>
+                <select asp-for="Input.DiscountType" class="form-select" id="discountTypeSelect">
+                    <option value="@DiscountType.Percentage">Percentage (%)</option>
+                    <option value="@DiscountType.FixedAmount">Fixed Amount (EGP)</option>
+                </select>
+            </div>
+
+            <!-- Discount Value -->
+            <div class="mb-3">
+                <label asp-for="Input.DiscountValue" class="form-label fw-semibold">
+                    Value <span id="valueHint" class="text-muted fw-normal">(e.g. 20 = 20%)</span>
+                </label>
+                <input asp-for="Input.DiscountValue" class="form-control" type="number"
+                       step="0.01" min="0.01" placeholder="20" />
+                <span asp-validation-for="Input.DiscountValue" class="text-danger small"></span>
+            </div>
+
+            <!-- Min Order -->
+            <div class="mb-3">
+                <label asp-for="Input.MinOrderAmount" class="form-label fw-semibold"></label>
+                <div class="input-group">
+                    <span class="input-group-text">EGP</span>
+                    <input asp-for="Input.MinOrderAmount" class="form-control" type="number"
+                           step="1" min="0" placeholder="0 = no minimum" />
+                </div>
+                <span asp-validation-for="Input.MinOrderAmount" class="text-danger small"></span>
+            </div>
+
+            <!-- Max Uses -->
+            <div class="mb-3">
+                <label asp-for="Input.MaxUses" class="form-label fw-semibold"></label>
+                <input asp-for="Input.MaxUses" class="form-control" type="number"
+                       min="0" placeholder="0 = unlimited" />
+                <span asp-validation-for="Input.MaxUses" class="text-danger small"></span>
+            </div>
+
+            <!-- Expiry Date -->
+            <div class="mb-4">
+                <label asp-for="Input.ExpiresAt" class="form-label fw-semibold"></label>
+                <input asp-for="Input.ExpiresAt" class="form-control" type="date" />
+                <div class="form-text">Leave empty for no expiry date.</div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-dark px-4">
+                    <i class="bi bi-check-lg me-1"></i> Create Code
+                </button>
+                <a asp-page="Index" class="btn btn-outline-secondary px-4">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // تحديث الـ hint بناءً على نوع الخصم
+        const typeSelect = document.getElementById('discountTypeSelect');
+        const hint       = document.getElementById('valueHint');
+
+        typeSelect.addEventListener('change', () => {
+            hint.textContent = typeSelect.value === '0'
+                ? '(e.g. 20 = 20%)'
+                : '(e.g. 50 = EGP 50 off)';
+        });
+    </script>
+}

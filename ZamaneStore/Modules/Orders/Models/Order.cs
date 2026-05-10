@@ -43,7 +43,12 @@ public class Order
     public Customer Customer { get; set; } = null!;
 
     // ── Financial Snapshot ────────────────────────────────────────────────
+    // ── Promo Code ────────────────────────────────────────────────────────
+    public int? PromoCodeId { get; set; }
+    public PromoCode? PromoCode { get; set; }
 
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal DiscountAmount { get; set; } = 0;
     /// <summary>Sum of all OrderItem line totals at time of placement.</summary>
     [Column(TypeName = "decimal(18,2)")]
     public decimal SubTotal { get; set; }

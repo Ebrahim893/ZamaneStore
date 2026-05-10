@@ -19,6 +19,7 @@ public class AppDbContext : DbContext
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
 
     // ── Shipping ──────────────────────────────────────────────────────────
     public DbSet<ShippingRate> ShippingRates => Set<ShippingRate>();
@@ -88,7 +89,15 @@ public class AppDbContext : DbContext
 
             e.Ignore(oi => oi.LineTotal);
         });
-
+        // ── PromoCode ─────────────────────────────────────────────────────────
+        modelBuilder.Entity<PromoCode>(e =>
+        {
+            e.HasIndex(p => p.Code).IsUnique();
+            e.HasMany(p => p.Orders)
+             .WithOne(o => o.PromoCode)
+             .HasForeignKey(o => o.PromoCodeId)
+             .OnDelete(DeleteBehavior.SetNull);
+        });
         // ── ShippingRate ──────────────────────────────────────────────────
         modelBuilder.Entity<ShippingRate>(e =>
         {
