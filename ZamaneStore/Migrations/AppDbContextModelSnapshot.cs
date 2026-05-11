@@ -427,6 +427,71 @@ namespace ZamaneStore.Migrations
                     b.ToTable("Customers");
                 });
 
+            modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.Deal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BuyQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("GetQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive");
+
+                    b.ToTable("Deals");
+                });
+
+            modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.DealScope", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DealId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ScopeType")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DealId", "ScopeType");
+
+                    b.ToTable("DealScopes");
+                });
+
             modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -439,6 +504,12 @@ namespace ZamaneStore.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("DealDiscountAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("DealId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("DiscountAmount")
@@ -476,6 +547,8 @@ namespace ZamaneStore.Migrations
                     b.HasIndex("CreatedAt");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("DealId");
 
                     b.HasIndex("PromoCodeId");
 
@@ -810,6 +883,17 @@ namespace ZamaneStore.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.DealScope", b =>
+                {
+                    b.HasOne("ZamaneStore.Modules.Orders.Models.Deal", "Deal")
+                        .WithMany("Scopes")
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Deal");
+                });
+
             modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.Order", b =>
                 {
                     b.HasOne("ZamaneStore.Modules.Orders.Models.Customer", "Customer")
@@ -818,12 +902,19 @@ namespace ZamaneStore.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ZamaneStore.Modules.Orders.Models.Deal", "Deal")
+                        .WithMany("Orders")
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("ZamaneStore.Modules.Orders.Models.PromoCode", "PromoCode")
                         .WithMany("Orders")
                         .HasForeignKey("PromoCodeId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Customer");
+
+                    b.Navigation("Deal");
 
                     b.Navigation("PromoCode");
                 });
@@ -867,6 +958,13 @@ namespace ZamaneStore.Migrations
             modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.Customer", b =>
                 {
                     b.Navigation("Orders");
+                });
+
+            modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.Deal", b =>
+                {
+                    b.Navigation("Orders");
+
+                    b.Navigation("Scopes");
                 });
 
             modelBuilder.Entity("ZamaneStore.Modules.Orders.Models.Order", b =>

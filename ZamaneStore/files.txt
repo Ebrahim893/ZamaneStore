@@ -30,10 +30,13 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Catalog\Models\ProductImage.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Catalog\Services\IProductService.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Catalog\Services\ProductService.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models
+E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Services
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models\Customer.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models\Deal.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models\Order.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models\OrderItem.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Models\PromoCode.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders\Services\DealService.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Shipping\Models
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Shipping\Services
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Shipping\Models\ShippingRate.cs
@@ -59,6 +62,7 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\_ViewImports.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\_ViewStart.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Categories
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Customers
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Deals
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Orders
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Products
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\PromoCodes
@@ -76,6 +80,12 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Categories\Index.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Categories\Index.cshtml.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Customers\Index.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Customers\Index.cshtml.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Deals\Create.cshtml
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Deals\Create.cshtml.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Deals\Edit.cshtml
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Deals\Edit.cshtml.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Deals\Index.cshtml
+E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Deals\Index.cshtml.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Orders\Index.cshtml
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Orders\Index.cshtml.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Pages\Admin\Orders\Print.cshtml

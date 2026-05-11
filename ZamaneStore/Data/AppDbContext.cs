@@ -20,6 +20,9 @@ public class AppDbContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+    // ── Deals ─────────────────────────────────────────────────────────────
+    public DbSet<Deal> Deals => Set<Deal>();
+    public DbSet<DealScope> DealScopes => Set<DealScope>();
 
     // ── Shipping ──────────────────────────────────────────────────────────
     public DbSet<ShippingRate> ShippingRates => Set<ShippingRate>();
@@ -97,6 +100,25 @@ public class AppDbContext : DbContext
              .WithOne(o => o.PromoCode)
              .HasForeignKey(o => o.PromoCodeId)
              .OnDelete(DeleteBehavior.SetNull);
+        });
+        // ── Deal ─────────────────────────────────────────────────────────────
+        modelBuilder.Entity<Deal>(e =>
+        {
+            e.HasIndex(d => d.IsActive);
+            e.HasMany(d => d.Scopes)
+             .WithOne(s => s.Deal)
+             .HasForeignKey(s => s.DealId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(d => d.Orders)
+             .WithOne(o => o.Deal)
+             .HasForeignKey(o => o.DealId)
+             .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ── DealScope ─────────────────────────────────────────────────────────
+        modelBuilder.Entity<DealScope>(e =>
+        {
+            e.HasIndex(s => new { s.DealId, s.ScopeType });
         });
         // ── ShippingRate ──────────────────────────────────────────────────
         modelBuilder.Entity<ShippingRate>(e =>

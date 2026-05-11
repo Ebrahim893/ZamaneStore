@@ -1,0 +1,129 @@
+﻿@page
+@model ZamaneStore.Pages.Admin.Deals.IndexModel
+@using ZamaneStore.Modules.Orders.Models
+@{
+    ViewData["Title"] = "Deals";
+    Layout = "_AdminLayout";
+}
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert alert-success d-flex align-items-center gap-2 mb-3 py-2">
+        <i class="bi bi-check-circle-fill"></i> @Model.Message
+    </div>
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Deals</h2>
+        <small class="text-muted">Auto-applied BOGO offers — no code needed</small>
+    </div>
+    <a asp-page="Create" class="btn btn-dark px-4">
+        <i class="bi bi-plus-lg me-1"></i> New Deal
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size:.87rem">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Name</th>
+                        <th class="text-center">Offer</th>
+                        <th>Applies To</th>
+                        <th>Starts</th>
+                        <th>Expires</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-center pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.Deals)
+                    {
+                        <tr>
+                            <td class="ps-4 fw-semibold">@d.Name</td>
+                            <td class="text-center">
+                                <span class="badge bg-primary rounded-pill px-3">
+                                    Buy @d.BuyQuantity Get @d.GetQuantity Free
+                                </span>
+                            </td>
+                            <td>
+                                @if (d.Scopes.Any(s => s.ScopeType == DealScopeType.All))
+                                {
+                                    <span class="badge bg-dark">All Products</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">
+                                        @d.Scopes.Count scope(s)
+                                    </span>
+                                }
+                            </td>
+                            <td class="text-muted small">
+                                @(d.StartsAt.HasValue? d.StartsAt.Value.ToString("dd MMM yyyy") : "Immediately")
+                            </td>
+                            <td class="text-muted small">
+                                @if (d.ExpiresAt.HasValue)
+                                {
+                                    var expired = d.ExpiresAt < DateTime.UtcNow;
+                                    <span class="@(expired ? "text-danger" : "")">
+                                        @d.ExpiresAt.Value.ToString("dd MMM yyyy")
+                                        @if (expired)
+                                        {
+                                            <text>(Expired)</text>
+                                        }
+                                    </span>
+                                }
+                                else
+                                {
+
+                                    <text>No expiry</text>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="badge @(d.IsActive ? "bg-success" : "bg-secondary")">
+                                    @(d.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            <td class="text-center pe-4">
+                                <div class="d-flex gap-1 justify-content-center">
+                                    <a asp-page="Edit" asp-route-id="@d.Id"
+                                       class="btn btn-sm btn-light border" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form method="post" asp-page-handler="Toggle">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@d.Id" />
+                                        <button type="submit"
+                                                class="btn btn-sm @(d.IsActive ? "btn-outline-warning" : "btn-outline-success") border"
+                                                title="@(d.IsActive ? "Deactivate" : "Activate")">
+                                            <i class="bi @(d.IsActive ? "bi-pause-fill" : "bi-play-fill")"></i>
+                                        </button>
+                                    </form>
+                                    <form method="post" asp-page-handler="Delete"
+                                          onsubmit="return confirm('Delete deal @d.Name?')">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@d.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger border">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Deals.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-5">
+                                <i class="bi bi-gift fs-2 d-block mb-2 opacity-25"></i>
+                                No deals yet. <a asp-page="Create">Create your first deal</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

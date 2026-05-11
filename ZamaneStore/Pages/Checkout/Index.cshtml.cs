@@ -8,6 +8,8 @@ using ZamaneStore.Modules.Analytics.Models;
 using ZamaneStore.Modules.Analytics.Services;
 using ZamaneStore.Modules.Orders.Models;
 using ZamaneStore.Modules.Shipping.Services;
+using ZamaneStore.Modules.Orders.Services;
+
 
 namespace ZamaneStore.Pages.Checkout;
 
@@ -16,12 +18,14 @@ public class IndexModel : PageModel
     private readonly AppDbContext _db;
     private readonly IShippingService _shipping;
     private readonly IAnalyticsService _analytics;
+    private readonly DealService _deals;
 
-    public IndexModel(AppDbContext db, IShippingService shipping, IAnalyticsService analytics)
+    public IndexModel(AppDbContext db, IShippingService shipping, IAnalyticsService analytics, DealService deals)
     {
         _db = db;
         _shipping = shipping;
         _analytics = analytics;
+        _deals = deals;
     }
 
     public List<CartItem> CartItems { get; private set; } = new();
@@ -29,6 +33,7 @@ public class IndexModel : PageModel
     public decimal SubTotal { get; private set; }
     public decimal ShippingCost { get; private set; }
     public decimal TotalAmount { get; private set; }
+    public DealResult DealResult { get; private set; } = new();
 
     [BindProperty]
     public CheckoutInput Input { get; set; } = new();
@@ -40,7 +45,8 @@ public class IndexModel : PageModel
 
         ShippingRates = await _shipping.GetAllRatesAsync();
         SubTotal = CartItems.Sum(c => c.LineTotal);
-        TotalAmount = SubTotal;
+        DealResult = await _deals.CalculateAsync(CartItems, SubTotal);
+        TotalAmount = SubTotal - DealResult.DiscountAmount;
 
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
         foreach (var item in CartItems)
@@ -118,6 +124,10 @@ public class IndexModel : PageModel
         SubTotal = CartItems.Sum(c => c.LineTotal);
         ShippingCost = await _shipping.CalculateShippingAsync(Input.Governorate, SubTotal);
 
+        // ── حساب الـ Deal أوتوماتيك ──────────────────────────────────────────
+        var dealResult = await _deals.CalculateAsync(CartItems, SubTotal);
+        decimal dealDiscount = dealResult.DiscountAmount;
+
         // ── التحقق من الكود في السيرفر (أمان) ────────────────────────────
         decimal discountAmount = 0;
         PromoCode? promoCode = null;
@@ -142,7 +152,12 @@ public class IndexModel : PageModel
             }
         }
 
-        TotalAmount = SubTotal - discountAmount + ShippingCost;
+        // ── السقف الكلي 80% ───────────────────────────────────────────────────
+        decimal totalDiscount = Math.Min(
+            discountAmount + dealDiscount,
+            SubTotal * 0.80m);
+
+        TotalAmount = SubTotal - totalDiscount + ShippingCost;
 
         // ── Find or create customer ───────────────────────────────────────
         var phone = Input.WhatsApp.Trim();
@@ -167,6 +182,8 @@ public class IndexModel : PageModel
         {
             CustomerId = customer.Id,
             SubTotal = SubTotal,
+            DealId = dealResult.AppliedDeal?.Id,
+            DealDiscountAmount = dealDiscount,
             DiscountAmount = discountAmount,
             ShippingCost = ShippingCost,
             TotalAmount = TotalAmount,

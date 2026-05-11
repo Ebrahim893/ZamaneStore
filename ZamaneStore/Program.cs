@@ -28,6 +28,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // ── Application Services ──────────────────────────────────────────────────
 builder.Services.AddScoped<IShippingService, ShippingService>();
 builder.Services.AddScoped<IImageService, ImageService>();
+builder.Services.AddScoped<ZamaneStore.Modules.Analytics.Services.IAnalyticsService,
+                     ZamaneStore.Modules.Analytics.Services.AnalyticsService>();
+builder.Services.AddScoped<ZamaneStore.Modules.Orders.Services.DealService>();
 builder.Services.AddHttpClient<ZamaneStore.Services.UmamiService>();
 
 
@@ -70,8 +73,7 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.Name = ".ZamaneStore.AF";
     options.Cookie.SameSite = SameSiteMode.Strict;
 });
-builder.Services.AddScoped<ZamaneStore.Modules.Analytics.Services.IAnalyticsService,
-                     ZamaneStore.Modules.Analytics.Services.AnalyticsService>();
+
 var app = builder.Build();
 
 // ════════════════════════════════════════════════════════════════════════════

@@ -1,0 +1,160 @@
+﻿@page "{id:int}"
+@model ZamaneStore.Pages.Admin.Deals.EditModel
+@{
+    ViewData["Title"] = "Edit Deal";
+    Layout = "_AdminLayout";
+}
+
+<div class="d-flex align-items-center gap-3 mb-4">
+    <a asp-page="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left"></i>
+    </a>
+    <h2 class="fw-bold mb-0">Edit Deal</h2>
+</div>
+
+<div class="card border-0 shadow-sm" style="max-width:620px">
+    <div class="card-body p-4">
+        <form method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="DealId" />
+
+            <!-- Name -->
+            <div class="mb-3">
+                <label asp-for="Input.Name" class="form-label fw-semibold"></label>
+                <input asp-for="Input.Name" class="form-control"
+                       placeholder="e.g. Summer Buy2Get1" />
+                <span asp-validation-for="Input.Name" class="text-danger small"></span>
+            </div>
+
+            <!-- Buy / Get -->
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label asp-for="Input.BuyQuantity" class="form-label fw-semibold"></label>
+                    <input asp-for="Input.BuyQuantity" class="form-control"
+                           type="number" min="1" />
+                    <span asp-validation-for="Input.BuyQuantity" class="text-danger small"></span>
+                </div>
+                <div class="col-6">
+                    <label asp-for="Input.GetQuantity" class="form-label fw-semibold"></label>
+                    <input asp-for="Input.GetQuantity" class="form-control"
+                           type="number" min="1" />
+                    <span asp-validation-for="Input.GetQuantity" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <!-- Preview -->
+            <div class="alert alert-info py-2 mb-3 small" id="dealPreview">
+                Buy <strong id="previewBuy">@Model.Input.BuyQuantity</strong>
+                Get <strong id="previewGet">@Model.Input.GetQuantity</strong> Free
+            </div>
+
+            <!-- Scope Type -->
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Applies To</label>
+                <div class="d-flex gap-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="Input.ScopeType"
+                               value="All" id="scopeAll"
+                               @(Model.Input.ScopeType == "All" ? "checked" : "") />
+                        <label class="form-check-label" for="scopeAll">All Products</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="Input.ScopeType"
+                               value="Category" id="scopeCategory"
+                               @(Model.Input.ScopeType == "Category" ? "checked" : "") />
+                        <label class="form-check-label" for="scopeCategory">Categories</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="Input.ScopeType"
+                               value="Product" id="scopeProduct"
+                               @(Model.Input.ScopeType == "Product" ? "checked" : "") />
+                        <label class="form-check-label" for="scopeProduct">Specific Products</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category Picker -->
+            <div class="mb-3" id="categoryPicker"
+                 style="display:@(Model.Input.ScopeType == "Category" ? "" : "none")">
+                <label class="form-label fw-semibold">Select Categories</label>
+                <div class="border rounded p-2" style="max-height:200px;overflow-y:auto">
+                    @foreach (var cat in Model.Categories)
+                    {
+                        var isChecked = Model.Input.SelectedCategoryIds?.Contains(cat.Id) == true;
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox"
+                                   name="Input.SelectedCategoryIds" value="@cat.Id"
+                                   id="cat_@cat.Id" @(isChecked ? "checked" : "") />
+                            <label class="form-check-label" for="cat_@cat.Id">@cat.Name</label>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Product Picker -->
+            <div class="mb-3" id="productPicker"
+                 style="display:@(Model.Input.ScopeType == "Product" ? "" : "none")">
+                <label class="form-label fw-semibold">Select Products</label>
+                <div class="border rounded p-2" style="max-height:200px;overflow-y:auto">
+                    @foreach (var p in Model.Products)
+                    {
+                        var isChecked = Model.Input.SelectedProductIds?.Contains(p.Id) == true;
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox"
+                                   name="Input.SelectedProductIds" value="@p.Id"
+                                   id="prod_@p.Id" @(isChecked ? "checked" : "") />
+                            <label class="form-check-label" for="prod_@p.Id">
+                                @p.Name
+                                <span class="text-muted small">— EGP @p.Price.ToString("N0")</span>
+                            </label>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Dates -->
+            <div class="row g-3 mb-4">
+                <div class="col-6">
+                    <label asp-for="Input.StartsAt" class="form-label fw-semibold"></label>
+                    <input asp-for="Input.StartsAt" class="form-control" type="datetime-local" />
+                    <div class="form-text">Leave empty to start immediately.</div>
+                </div>
+                <div class="col-6">
+                    <label asp-for="Input.ExpiresAt" class="form-label fw-semibold"></label>
+                    <input asp-for="Input.ExpiresAt" class="form-control" type="datetime-local" />
+                    <div class="form-text">Leave empty for no expiry.</div>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-dark px-4">
+                    <i class="bi bi-check-lg me-1"></i> Save Changes
+                </button>
+                <a asp-page="Index" class="btn btn-outline-secondary px-4">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const buyInput = document.querySelector('[name="Input.BuyQuantity"]');
+        const getInput = document.querySelector('[name="Input.GetQuantity"]');
+
+        function updatePreview() {
+            document.getElementById('previewBuy').textContent = buyInput.value;
+            document.getElementById('previewGet').textContent = getInput.value;
+        }
+        buyInput.addEventListener('input', updatePreview);
+        getInput.addEventListener('input', updatePreview);
+
+        document.querySelectorAll('input[name="Input.ScopeType"]').forEach(radio => {
+            radio.addEventListener('change', () => {
+                document.getElementById('categoryPicker').style.display =
+                    radio.value === 'Category' && radio.checked ? '' : 'none';
+                document.getElementById('productPicker').style.display =
+                    radio.value === 'Product'  && radio.checked ? '' : 'none';
+            });
+        });
+    </script>
+}

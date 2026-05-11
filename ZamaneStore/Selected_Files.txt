@@ -1,0 +1,1949 @@
+﻿===== FILE: Modules/Orders/Models/Order.cs =====
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace ZamaneStore.Modules.Orders.Models;
+
+/// <summary>
+/// Represents the lifecycle stage of an order.
+/// Transitions: Pending → Confirmed → Shipped → Delivered
+///          or: Pending/Confirmed → Cancelled
+/// </summary>
+public enum OrderStatus
+{
+    /// <summary>Order placed, awaiting admin confirmation.</summary>
+    Pending = 0,
+
+    /// <summary>Admin confirmed the order; preparing for shipment.</summary>
+    Confirmed = 1,
+
+    /// <summary>Handed to courier; in transit to customer.</summary>
+    Shipped = 2,
+
+    /// <summary>Successfully delivered to customer. COD collected.</summary>
+    Delivered = 3,
+
+    /// <summary>Order was cancelled before delivery.</summary>
+    Cancelled = 4
+}
+
+/// <summary>
+/// Represents a customer's placed order.
+/// Payment is always Cash on Delivery (COD) — no online payment gateway needed.
+/// Financial totals are stored as a snapshot: SubTotal + ShippingCost = TotalAmount.
+/// These are immutable after placement to preserve historical accuracy even if
+/// product prices or shipping rates change later.
+/// </summary>
+public class Order
+{
+    public int Id { get; set; }
+
+    // ── Customer (Guest Checkout) ─────────────────────────────────────────
+    [Required]
+    public int CustomerId { get; set; }
+    public Customer Customer { get; set; } = null!;
+
+    // ── Financial Snapshot ────────────────────────────────────────────────
+    // ── Promo Code ────────────────────────────────────────────────────────
+    public int? PromoCodeId { get; set; }
+    public PromoCode? PromoCode { get; set; }
+
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal DiscountAmount { get; set; } = 0;
+
+    // ── Deal ──────────────────────────────────────────────────────────────
+    public int? DealId { get; set; }
+    public Deal? Deal { get; set; }
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal DealDiscountAmount { get; set; } = 0;
+    /// <summary>Sum of all OrderItem line totals at time of placement.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal SubTotal { get; set; }
+
+    /// <summary>
+    /// Shipping cost looked up from ShippingRate at time of placement.
+    /// Stored here so rate changes don't affect placed orders.
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal ShippingCost { get; set; }
+
+    /// <summary>SubTotal + ShippingCost. Authoritative total for this order.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal TotalAmount { get; set; }
+
+    // ── Status & Payment ──────────────────────────────────────────────────
+    public OrderStatus Status { get; set; } = OrderStatus.Pending;
+
+    /// <summary>
+    /// Always "Cash on Delivery" for ZamaneStore.
+    /// Stored as a string to accommodate future payment methods
+    /// without a schema change.
+    /// </summary>
+    [MaxLength(50)]
+    public string PaymentMethod { get; set; } = "Cash on Delivery";
+
+    [MaxLength(1000)]
+    public string? Notes { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime? UpdatedAt { get; set; }
+
+    // ── Navigation ────────────────────────────────────────────────────────
+    public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();
+}
+
+
+
+===== FILE: Modules/Orders/Services/DealService.cs =====
+using Microsoft.EntityFrameworkCore;
+using ZamaneStore.Data;
+using ZamaneStore.Infrastructure.Cart;
+using ZamaneStore.Modules.Orders.Models;
+
+namespace ZamaneStore.Modules.Orders.Services;
+
+public class DealResult
+{
+    public Deal? AppliedDeal { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public List<string> Messages { get; set; } = new(); // "Buy 2 Get 1 applied on Product X"
+}
+
+public class DealService
+{
+    private readonly AppDbContext _db;
+    private const decimal MaxDiscountRatio = 0.80m; // سقف الخصم 80%
+
+    public DealService(AppDbContext db) => _db = db;
+
+    public async Task<DealResult> CalculateAsync(
+        List<CartItem> cartItems,
+        decimal subTotal)
+    {
+        var now = DateTime.UtcNow;
+
+        var deals = await _db.Deals
+            .AsNoTracking()
+            .Include(d => d.Scopes)
+            .Where(d =>
+                d.IsActive &&
+                (d.StartsAt == null || d.StartsAt <= now) &&
+                (d.ExpiresAt == null || d.ExpiresAt >= now))
+            .ToListAsync();
+
+        if (!deals.Any()) return new DealResult();
+
+        var productIds = cartItems.Select(c => c.ProductId).Distinct().ToList();
+        var productCats = await _db.Products
+            .AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.CategoryId })
+            .ToDictionaryAsync(p => p.Id, p => p.CategoryId);
+
+        decimal totalDiscount = 0;
+        Deal? bestDeal = null;
+        var messages = new List<string>();
+
+        foreach (var deal in deals)
+        {
+            // جمع الـ items اللي بيغطيها الـ Deal
+            var coveredItems = cartItems
+                .Where(item =>
+                {
+                    var catId = productCats.TryGetValue(item.ProductId, out var c) ? c : 0;
+                    return DealCoversItem(deal, item.ProductId, catId);
+                })
+                .ToList();
+
+            if (!coveredItems.Any()) continue;
+
+            bool isAllScope = deal.Scopes.Any(s => s.ScopeType == DealScopeType.All);
+
+            if (isAllScope || deal.Scopes.Any(s => s.ScopeType == DealScopeType.Category))
+            {
+                // ── All Products أو Category: نجمع كل الـ items مع بعض ──────
+                // نوسّع كل item لـ list من الأسعار
+                var allUnitPrices = coveredItems
+                    .SelectMany(item => Enumerable.Repeat(item.Price, item.Quantity))
+                    .OrderBy(p => p)  // الأرخص هو اللي بياخد مجاناً
+                    .ToList();
+
+                int totalQty = allUnitPrices.Count;
+                int cycle = deal.BuyQuantity + deal.GetQuantity;
+                int freeQty = (totalQty / cycle) * deal.GetQuantity;
+
+                if (freeQty <= 0) continue;
+
+                // الـ free items هي الأرخص
+                decimal itemDiscount = allUnitPrices.Take(freeQty).Sum();
+                totalDiscount += itemDiscount;
+                bestDeal ??= deal;
+
+                messages.Add(
+                    $"{deal.Name}: {freeQty} free item(s) " +
+                    $"(Buy {deal.BuyQuantity} Get {deal.GetQuantity} — cheapest item(s) free)"
+                );
+            }
+            else
+            {
+                // ── منتجات معينة: نحسب per product ──────────────────────────
+                foreach (var item in coveredItems)
+                {
+                    int cycle = deal.BuyQuantity + deal.GetQuantity;
+                    int freeQty = (item.Quantity / cycle) * deal.GetQuantity;
+
+                    if (freeQty <= 0) continue;
+
+                    decimal itemDiscount = freeQty * item.Price;
+                    totalDiscount += itemDiscount;
+                    bestDeal ??= deal;
+
+                    messages.Add(
+                        $"{deal.Name}: {freeQty} free item(s) on \"{item.Name}\" " +
+                        $"(Buy {deal.BuyQuantity} Get {deal.GetQuantity})"
+                    );
+                }
+            }
+        }
+
+        decimal maxAllowed = subTotal * MaxDiscountRatio;
+        totalDiscount = Math.Min(totalDiscount, maxAllowed);
+
+        return new DealResult
+        {
+            AppliedDeal = bestDeal,
+            DiscountAmount = Math.Round(totalDiscount, 2),
+            Messages = messages
+        };
+    }
+
+    private static bool DealCoversItem(Deal deal, int productId, int categoryId)
+    {
+        foreach (var scope in deal.Scopes)
+        {
+            if (scope.ScopeType == DealScopeType.All) return true;
+            if (scope.ScopeType == DealScopeType.Product && scope.ProductId == productId) return true;
+            if (scope.ScopeType == DealScopeType.Category && scope.CategoryId == categoryId) return true;
+        }
+        return false;
+    }
+}
+
+
+===== FILE: Data/AppDbContext.cs =====
+using Microsoft.EntityFrameworkCore;
+using ZamaneStore.Modules.Analytics.Models;
+using ZamaneStore.Modules.Catalog.Models;
+using ZamaneStore.Modules.Orders.Models;
+using ZamaneStore.Modules.Shipping.Models;
+
+namespace ZamaneStore.Data;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    // ── Catalog ───────────────────────────────────────────────────────────
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>(); // ← جديد
+
+    // ── Orders ────────────────────────────────────────────────────────────
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+    // ── Deals ─────────────────────────────────────────────────────────────
+    public DbSet<Deal> Deals => Set<Deal>();
+    public DbSet<DealScope> DealScopes => Set<DealScope>();
+
+    // ── Shipping ──────────────────────────────────────────────────────────
+    public DbSet<ShippingRate> ShippingRates => Set<ShippingRate>();
+
+    // ── Analytics ─────────────────────────────────────────────────────────
+    public DbSet<AnalyticsSession> AnalyticsSessions => Set<AnalyticsSession>();
+    public DbSet<AnalyticsEvent> AnalyticsEvents => Set<AnalyticsEvent>();
+    public DbSet<AnalyticsDailySnapshot> AnalyticsDailySnapshots => Set<AnalyticsDailySnapshot>();
+    public DbSet<AnalyticsProductStats> AnalyticsProductStats => Set<AnalyticsProductStats>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // ── Product ───────────────────────────────────────────────────────
+        modelBuilder.Entity<Product>(e =>
+        {
+            e.HasIndex(p => p.IsActive);
+            e.HasIndex(p => p.Name);
+            e.HasOne(p => p.Category)
+             .WithMany(c => c.Products)
+             .HasForeignKey(p => p.CategoryId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── ProductImage ──────────────────────────────────────────────────
+        modelBuilder.Entity<ProductImage>(e =>
+        {
+            e.HasOne(pi => pi.Product)
+             .WithMany(p => p.Images)
+             .HasForeignKey(pi => pi.ProductId)
+             .OnDelete(DeleteBehavior.Cascade); // لو حذفنا المنتج، الصور تتحذف معاه
+
+            e.HasIndex(pi => pi.ProductId);
+            e.HasIndex(pi => new { pi.ProductId, pi.SortOrder });
+        });
+
+        // ── Category ──────────────────────────────────────────────────────
+        modelBuilder.Entity<Category>(e =>
+        {
+            e.HasIndex(c => c.Name).IsUnique();
+        });
+
+        // ── Order ─────────────────────────────────────────────────────────
+        modelBuilder.Entity<Order>(e =>
+        {
+            e.HasIndex(o => o.CreatedAt);
+            e.HasIndex(o => o.Status);
+            e.HasOne(o => o.Customer)
+             .WithMany(c => c.Orders)
+             .HasForeignKey(o => o.CustomerId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── OrderItem ─────────────────────────────────────────────────────
+        modelBuilder.Entity<OrderItem>(e =>
+        {
+            e.HasOne(oi => oi.Order)
+             .WithMany(o => o.Items)
+             .HasForeignKey(oi => oi.OrderId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(oi => oi.Product)
+             .WithMany(p => p.OrderItems)
+             .HasForeignKey(oi => oi.ProductId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.Ignore(oi => oi.LineTotal);
+        });
+        // ── PromoCode ─────────────────────────────────────────────────────────
+        modelBuilder.Entity<PromoCode>(e =>
+        {
+            e.HasIndex(p => p.Code).IsUnique();
+            e.HasMany(p => p.Orders)
+             .WithOne(o => o.PromoCode)
+             .HasForeignKey(o => o.PromoCodeId)
+             .OnDelete(DeleteBehavior.SetNull);
+        });
+        // ── Deal ─────────────────────────────────────────────────────────────
+        modelBuilder.Entity<Deal>(e =>
+        {
+            e.HasIndex(d => d.IsActive);
+            e.HasMany(d => d.Scopes)
+             .WithOne(s => s.Deal)
+             .HasForeignKey(s => s.DealId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(d => d.Orders)
+             .WithOne(o => o.Deal)
+             .HasForeignKey(o => o.DealId)
+             .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ── DealScope ─────────────────────────────────────────────────────────
+        modelBuilder.Entity<DealScope>(e =>
+        {
+            e.HasIndex(s => new { s.DealId, s.ScopeType });
+        });
+        // ── ShippingRate ──────────────────────────────────────────────────
+        modelBuilder.Entity<ShippingRate>(e =>
+        {
+            e.HasIndex(s => s.Governorate).IsUnique();
+        });
+
+        // ── AnalyticsSession ──────────────────────────────────────────────
+        modelBuilder.Entity<AnalyticsSession>(e =>
+        {
+            e.ToTable("AnalyticsSessions");
+            e.HasIndex(s => s.SessionId).IsUnique();
+            e.HasIndex(s => s.FirstSeenAt);
+            e.HasIndex(s => s.DeviceType);
+        });
+
+        // ── AnalyticsEvent ────────────────────────────────────────────────
+        modelBuilder.Entity<AnalyticsEvent>(e =>
+        {
+            e.ToTable("AnalyticsEvents");
+            e.HasIndex(ev => ev.IdempotencyKey).IsUnique();
+            e.HasIndex(ev => ev.SessionId);
+            e.HasIndex(ev => ev.EventType);
+            e.HasIndex(ev => ev.Timestamp);
+            e.HasIndex(ev => ev.ProductId);
+            e.HasIndex(ev => new { ev.EventType, ev.Timestamp });
+            e.HasOne(ev => ev.Session)
+             .WithMany(s => s.Events)
+             .HasForeignKey(ev => ev.SessionId)
+             .HasPrincipalKey(s => s.SessionId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── AnalyticsDailySnapshot ────────────────────────────────────────
+        modelBuilder.Entity<AnalyticsDailySnapshot>(e =>
+        {
+            e.ToTable("AnalyticsDailySnapshots");
+            e.HasIndex(s => s.SnapshotDate).IsUnique();
+        });
+
+        // ── AnalyticsProductStats ─────────────────────────────────────────
+        modelBuilder.Entity<AnalyticsProductStats>(e =>
+        {
+            e.ToTable("AnalyticsProductStats");
+            e.HasIndex(s => new { s.SnapshotDate, s.ProductId }).IsUnique();
+            e.HasIndex(s => s.ProductId);
+        });
+
+        // ── Seed: Egyptian Governorate Shipping Rates ─────────────────────
+        modelBuilder.Entity<ShippingRate>().HasData(
+            new ShippingRate { Id = 1, Governorate = "Cairo", Rate = 35, FreeShippingAbove = 500 },
+            new ShippingRate { Id = 2, Governorate = "Giza", Rate = 35, FreeShippingAbove = 500 },
+            new ShippingRate { Id = 3, Governorate = "Alexandria", Rate = 45, FreeShippingAbove = 600 },
+            new ShippingRate { Id = 4, Governorate = "Aswan", Rate = 70, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 5, Governorate = "Asyut", Rate = 65, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 6, Governorate = "Beheira", Rate = 50, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 7, Governorate = "Beni Suef", Rate = 55, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 8, Governorate = "Dakahlia", Rate = 50, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 9, Governorate = "Damietta", Rate = 55, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 10, Governorate = "Faiyum", Rate = 55, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 11, Governorate = "Gharbia", Rate = 50, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 12, Governorate = "Ismailia", Rate = 55, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 13, Governorate = "Kafr El Sheikh", Rate = 55, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 14, Governorate = "Luxor", Rate = 70, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 15, Governorate = "Matruh", Rate = 80, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 16, Governorate = "Minya", Rate = 60, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 17, Governorate = "Monufia", Rate = 50, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 18, Governorate = "New Valley", Rate = 90, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 19, Governorate = "North Sinai", Rate = 75, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 20, Governorate = "Port Said", Rate = 55, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 21, Governorate = "Qalyubia", Rate = 40, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 22, Governorate = "Qena", Rate = 70, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 23, Governorate = "Red Sea", Rate = 80, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 24, Governorate = "Sharqia", Rate = 50, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 25, Governorate = "Sohag", Rate = 65, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 26, Governorate = "South Sinai", Rate = 80, FreeShippingAbove = 0 },
+            new ShippingRate { Id = 27, Governorate = "Suez", Rate = 55, FreeShippingAbove = 0 }
+        );
+    }
+}
+
+
+===== FILE: Pages/Checkout/Index.cshtml.cs =====
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
+using ZamaneStore.Data;
+using ZamaneStore.Infrastructure.Cart;
+using ZamaneStore.Modules.Analytics.Models;
+using ZamaneStore.Modules.Analytics.Services;
+using ZamaneStore.Modules.Orders.Models;
+using ZamaneStore.Modules.Shipping.Services;
+using ZamaneStore.Modules.Orders.Services;
+
+
+namespace ZamaneStore.Pages.Checkout;
+
+public class IndexModel : PageModel
+{
+    private readonly AppDbContext _db;
+    private readonly IShippingService _shipping;
+    private readonly IAnalyticsService _analytics;
+    private readonly DealService _deals;
+
+    public IndexModel(AppDbContext db, IShippingService shipping, IAnalyticsService analytics, DealService deals)
+    {
+        _db = db;
+        _shipping = shipping;
+        _analytics = analytics;
+        _deals = deals;
+    }
+
+    public List<CartItem> CartItems { get; private set; } = new();
+    public List<Modules.Shipping.Models.ShippingRate> ShippingRates { get; private set; } = new();
+    public decimal SubTotal { get; private set; }
+    public decimal ShippingCost { get; private set; }
+    public decimal TotalAmount { get; private set; }
+    public DealResult DealResult { get; private set; } = new();
+
+    [BindProperty]
+    public CheckoutInput Input { get; set; } = new();
+
+    public async Task<IActionResult> OnGetAsync()
+    {
+        CartItems = CartSessionHelper.GetCart(HttpContext.Session);
+        if (!CartItems.Any()) return RedirectToPage("/Cart/Index");
+
+        ShippingRates = await _shipping.GetAllRatesAsync();
+        SubTotal = CartItems.Sum(c => c.LineTotal);
+        DealResult = await _deals.CalculateAsync(CartItems, SubTotal);
+        TotalAmount = SubTotal - DealResult.DiscountAmount;
+
+        var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
+        foreach (var item in CartItems)
+        {
+            await _analytics.TrackEventAsync(new AnalyticsEvent
+            {
+                IdempotencyKey = Guid.NewGuid().ToString(),
+                SessionId = sessionId,
+                EventType = AnalyticsEventType.CheckoutStarted,
+                Path = "/Checkout/Index",
+                PageName = "Checkout",
+                Timestamp = DateTime.UtcNow,
+                ProductId = item.ProductId,
+                ProductName = item.Name,
+                Quantity = item.Quantity
+            });
+        }
+        return Page();
+    }
+
+    // ── AJAX: التحقق من الكود ─────────────────────────────────────────────
+    public async Task<IActionResult> OnPostValidatePromoAsync(string code, decimal subtotal)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            return new JsonResult(new { success = false, message = "Please enter a promo code." });
+
+        var promo = await _db.PromoCodes
+            .FirstOrDefaultAsync(p => p.Code.ToUpper() == code.ToUpper().Trim() && p.IsActive);
+
+        if (promo == null)
+            return new JsonResult(new { success = false, message = "Invalid or expired promo code." });
+
+        if (promo.ExpiresAt.HasValue && promo.ExpiresAt < DateTime.UtcNow)
+            return new JsonResult(new { success = false, message = "This promo code has expired." });
+
+        if (promo.MaxUses.HasValue && promo.UsedCount >= promo.MaxUses)
+            return new JsonResult(new { success = false, message = "This promo code has reached its usage limit." });
+
+        if (subtotal < promo.MinOrderAmount)
+            return new JsonResult(new
+            {
+                success = false,
+                message = $"Minimum order amount for this code is EGP {promo.MinOrderAmount:N0}."
+            });
+
+        var discount = promo.DiscountType == DiscountType.Percentage
+            ? Math.Round(subtotal * promo.DiscountValue / 100, 2)
+            : promo.DiscountValue;
+
+        discount = Math.Min(discount, subtotal);
+
+        return new JsonResult(new
+        {
+            success = true,
+            discount = discount,
+            discountText = promo.DiscountType == DiscountType.Percentage
+                           ? $"{promo.DiscountValue:N0}% off"
+                           : $"EGP {promo.DiscountValue:N0} off",
+            message = "Promo code applied successfully!"
+        });
+    }
+
+    public async Task<IActionResult> OnPostAsync()
+    {
+        CartItems = CartSessionHelper.GetCart(HttpContext.Session);
+        if (!CartItems.Any()) return RedirectToPage("/Cart/Index");
+
+        if (!ModelState.IsValid)
+        {
+            ShippingRates = await _shipping.GetAllRatesAsync();
+            SubTotal = CartItems.Sum(c => c.LineTotal);
+            return Page();
+        }
+
+        SubTotal = CartItems.Sum(c => c.LineTotal);
+        ShippingCost = await _shipping.CalculateShippingAsync(Input.Governorate, SubTotal);
+
+        // ── حساب الـ Deal أوتوماتيك ──────────────────────────────────────────
+        var dealResult = await _deals.CalculateAsync(CartItems, SubTotal);
+        decimal dealDiscount = dealResult.DiscountAmount;
+
+        // ── التحقق من الكود في السيرفر (أمان) ────────────────────────────
+        decimal discountAmount = 0;
+        PromoCode? promoCode = null;
+
+        if (!string.IsNullOrWhiteSpace(Input.PromoCode))
+        {
+            promoCode = await _db.PromoCodes
+                .FirstOrDefaultAsync(p =>
+                    p.Code.ToUpper() == Input.PromoCode.ToUpper().Trim() &&
+                    p.IsActive);
+
+            if (promoCode != null &&
+                (!promoCode.ExpiresAt.HasValue || promoCode.ExpiresAt >= DateTime.UtcNow) &&
+                (!promoCode.MaxUses.HasValue || promoCode.UsedCount < promoCode.MaxUses) &&
+                SubTotal >= promoCode.MinOrderAmount)
+            {
+                discountAmount = promoCode.DiscountType == DiscountType.Percentage
+                    ? Math.Round(SubTotal * promoCode.DiscountValue / 100, 2)
+                    : promoCode.DiscountValue;
+
+                discountAmount = Math.Min(discountAmount, SubTotal);
+            }
+        }
+
+        // ── السقف الكلي 80% ───────────────────────────────────────────────────
+        decimal totalDiscount = Math.Min(
+            discountAmount + dealDiscount,
+            SubTotal * 0.80m);
+
+        TotalAmount = SubTotal - totalDiscount + ShippingCost;
+
+        // ── Find or create customer ───────────────────────────────────────
+        var phone = Input.WhatsApp.Trim();
+        var customer = await _db.Customers.FirstOrDefaultAsync(c => c.WhatsApp == phone);
+
+        if (customer == null)
+        {
+            customer = new Customer
+            {
+                FullName = Input.FullName.Trim(),
+                WhatsApp = phone,
+                Governorate = Input.Governorate,
+                Address = Input.Address.Trim(),
+                PostalCode = Input.PostalCode?.Trim(),
+                CreatedAt = DateTime.UtcNow
+            };
+            _db.Customers.Add(customer);
+            await _db.SaveChangesAsync();
+        }
+
+        var order = new Order
+        {
+            CustomerId = customer.Id,
+            SubTotal = SubTotal,
+            DealId = dealResult.AppliedDeal?.Id,
+            DealDiscountAmount = dealDiscount,
+            DiscountAmount = discountAmount,
+            ShippingCost = ShippingCost,
+            TotalAmount = TotalAmount,
+            PromoCodeId = promoCode?.Id,
+            Status = OrderStatus.Pending,
+            PaymentMethod = "Cash on Delivery",
+            Notes = Input.Notes?.Trim(),
+            CreatedAt = DateTime.UtcNow,
+            Items = CartItems.Select(c => new OrderItem
+            {
+                ProductId = c.ProductId,
+                UnitPrice = c.Price,
+                Quantity = c.Quantity
+            }).ToList()
+        };
+        _db.Orders.Add(order);
+
+        if (promoCode != null)
+            promoCode.UsedCount++;
+
+        await _db.SaveChangesAsync();
+
+        CartSessionHelper.ClearCart(HttpContext.Session);
+        TempData["CheckoutKey_" + order.Id] = Guid.NewGuid().ToString();
+
+        return RedirectToPage("/Checkout/Confirmation", new { orderId = order.Id });
+    }
+}
+
+public class CheckoutInput
+{
+    [Required]
+    [Display(Name = "Full name")]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required]
+    [Display(Name = "WhatsApp")]
+    public string WhatsApp { get; set; } = string.Empty;
+
+    public string? PostalCode { get; set; }
+
+    [Required]
+    [Display(Name = "Governorate")]
+    public string Governorate { get; set; } = string.Empty;
+
+    [Required]
+    [Display(Name = "Address")]
+    public string Address { get; set; } = string.Empty;
+
+    [MaxLength(1000)]
+    public string? Notes { get; set; }
+
+    public string? PromoCode { get; set; }
+}
+
+
+===== FILE: Pages/Checkout/Index.cshtml =====
+@page
+@model ZamaneStore.Pages.Checkout.IndexModel
+
+@{
+    ViewData["Title"] = "Checkout";
+}
+
+@section Head {
+    <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/css/intlTelInput.css" />
+    <style>
+        .iti {
+            width: 100%;
+        }
+
+        .iti__field-input {
+            padding-left: 52px !important;
+        }
+
+        .promo-success {
+            color: #065f46;
+            background: #d1fae5;
+            border-radius: 6px;
+            padding: 6px 10px;
+        }
+
+        .promo-error {
+            color: #991b1b;
+            background: #fee2e2;
+            border-radius: 6px;
+            padding: 6px 10px;
+        }
+    </style>
+}
+
+<section class="checkout-page">
+
+    <div class="checkout-page-header">
+        <h1 class="checkout-page-title">Checkout</h1>
+        <p class="checkout-page-sub">Secure · Cash on Delivery</p>
+    </div>
+
+    <div class="checkout-layout">
+
+        <!-- ══ Left: Customer Form ══════════════════════════════════════════ -->
+        <div class="checkout-form-col">
+
+            <form method="post" id="checkoutForm">
+                @Html.AntiForgeryToken()
+
+                <!-- Your Details -->
+                <div class="checkout-block">
+                    <h2 class="checkout-block-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                        Your Details
+                    </h2>
+
+                    <div class="field-group">
+
+                        <div class="field">
+                            <label asp-for="Input.FullName" class="field-label"></label>
+                            <input asp-for="Input.FullName" class="field-input"
+                                   placeholder="e.g. Ahmed Mohamed" autocomplete="name" />
+                            <span asp-validation-for="Input.FullName" class="field-error"></span>
+                        </div>
+
+                        <div class="field-row">
+                            <div class="field">
+                                <label asp-for="Input.WhatsApp" class="field-label">WhatsApp Number *</label>
+                                <input type="tel" id="phoneDisplay" class="field-input" placeholder="100 000 0000" />
+                                <input type="hidden" asp-for="Input.WhatsApp" id="fullPhoneNumber" />
+                                <span asp-validation-for="Input.WhatsApp" class="field-error"></span>
+                            </div>
+                            <div class="field">
+                                <label asp-for="Input.PostalCode" class="field-label"></label>
+                                <input asp-for="Input.PostalCode" class="field-input" placeholder="Optional" />
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label asp-for="Input.Governorate" class="field-label">Governorate *</label>
+                            <select asp-for="Input.Governorate" class="field-select" id="governorateSelect">
+                                <option value="">— Select Governorate —</option>
+                                @foreach (var rate in Model.ShippingRates)
+                                {
+                                    var shippingLabel = rate.FreeShippingAbove > 0
+                                    ? $"EGP {rate.Rate} (Free above EGP {rate.FreeShippingAbove})"
+                                    : $"EGP {rate.Rate}";
+                                    <option value="@rate.Governorate"
+                                            data-rate="@rate.Rate"
+                                            data-free="@rate.FreeShippingAbove">
+                                        @rate.Governorate — Shipping: @shippingLabel
+                                    </option>
+                                }
+                            </select>
+                            <span asp-validation-for="Input.Governorate" class="field-error"></span>
+                        </div>
+
+                        <div class="field">
+                            <label asp-for="Input.Address" class="field-label"></label>
+                            <textarea asp-for="Input.Address" class="field-input field-textarea" rows="3"
+                                      placeholder="Street, building, floor, apartment number…"
+                                      autocomplete="street-address"></textarea>
+                            <span asp-validation-for="Input.Address" class="field-error"></span>
+                        </div>
+
+                        <div class="field">
+                            <label asp-for="Input.Notes" class="field-label">
+                                Order Notes <span class="field-label-optional">(optional)</span>
+                            </label>
+                            <textarea asp-for="Input.Notes" class="field-input field-textarea" rows="2"
+                                      placeholder="Any special instructions for your order…"></textarea>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Promo Code -->
+                <div class="checkout-block">
+                    <h2 class="checkout-block-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M9 14l6-6M9.5 9a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0zm5 5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z" />
+                            <rect x="3" y="3" width="18" height="18" rx="2" />
+                        </svg>
+                        Promo Code
+                    </h2>
+                    <div class="d-flex gap-2">
+                        <input type="text" id="promoInput" class="field-input"
+                               placeholder="Enter promo code"
+                               style="text-transform:uppercase;letter-spacing:.05em" />
+                        <input type="hidden" asp-for="Input.PromoCode" id="promoHidden" />
+                        <button type="button" id="applyPromoBtn"
+                                class="btn btn-outline-secondary px-3 flex-shrink-0">
+                            Apply
+                        </button>
+                    </div>
+                    <div id="promoMessage" class="mt-2 small" style="display:none"></div>
+                </div>
+
+                <!-- Payment Method -->
+                <div class="checkout-block">
+                    <h2 class="checkout-block-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <rect x="1" y="3" width="15" height="13" rx="1" />
+                            <path d="M16 8h4l3 3v5h-7V8z" />
+                            <circle cx="5.5" cy="18.5" r="2.5" />
+                            <circle cx="18.5" cy="18.5" r="2.5" />
+                        </svg>
+                        Payment Method
+                    </h2>
+                    <div class="cod-block">
+                        <div class="cod-check">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="cod-title">Cash on Delivery</p>
+                            <p class="cod-sub">Pay when your order arrives at your door. No card, no hassle.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit -->
+                <button type="submit" class="checkout-submit">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                        <line x1="3" y1="6" x2="21" y2="6" />
+                        <path d="M16 10a4 4 0 0 1-8 0" />
+                    </svg>
+                    Place Order — EGP <span id="btnTotal">@Model.TotalAmount.ToString("N0")</span>
+                </button>
+
+            </form>
+        </div>
+
+        <!-- ══ Right: Order Summary ══════════════════════════════════════════ -->
+        <aside class="checkout-summary">
+
+            <h2 class="cart-summary-title">Order Summary</h2>
+
+            <div class="checkout-summary-items">
+                @foreach (var item in Model.CartItems)
+                {
+                    <div class="checkout-summary-item">
+                        <div class="checkout-summary-img-wrap">
+                            <img src="@(item.ImagePath ?? "/images/no-image.webp")"
+                                 alt="@item.Name" loading="lazy" />
+                        </div>
+                        <div class="checkout-summary-info">
+                            <p class="checkout-summary-name">@item.Name</p>
+                            <span class="checkout-summary-qty">Qty: @item.Quantity</span>
+                        </div>
+                        <p class="checkout-summary-price">EGP @item.LineTotal.ToString("N0")</p>
+                    </div>
+                }
+            </div>
+
+            <div class="cart-summary-rows">
+                <div class="cart-summary-row">
+                    <span>Subtotal</span>
+                    <span>EGP @Model.SubTotal.ToString("N0")</span>
+                </div>
+                <div class="cart-summary-row">
+                    <span>Shipping</span>
+                    <span id="shippingDisplay" class="cart-summary-note">Select governorate</span>
+                </div>
+                <!-- Deal Discount — أوتوماتيك -->
+                @if (Model.DealResult.DiscountAmount > 0)
+                {
+                    <div class="cart-summary-row text-success">
+                        <span>
+                            <i class="bi bi-gift-fill me-1"></i>
+                            Deal Discount
+                        </span>
+                        <span>— EGP @Model.DealResult.DiscountAmount.ToString("N0")</span>
+                    </div>
+                    @foreach (var msg in Model.DealResult.Messages)
+                    {
+                        <div class="small text-success opacity-75 ps-1">✓ @msg</div>
+                    }
+                }
+                <!-- صف الخصم — مخفي لحد ما يتطبق كود -->
+                <div class="cart-summary-row text-success" id="discountRow" style="display:none">
+                    <span>Discount (<span id="discountLabel"></span>)</span>
+                    <span id="discountDisplay">— EGP 0</span>
+                </div>
+            </div>
+
+            <div class="cart-summary-total">
+                <span>Total</span>
+                <span id="totalDisplay">EGP @Model.SubTotal.ToString("N0")</span>
+            </div>
+
+        </aside>
+
+    </div>
+
+</section>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/intlTelInput.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/utils.js"></script>
+    <script>
+        // ── المتغيرات الأساسية ────────────────────────────────────────────
+        const subtotal     = @Model.SubTotal;
+        const dealDiscount = @Model.DealResult.DiscountAmount;
+        const select          = document.getElementById('governorateSelect');
+        const shipEl          = document.getElementById('shippingDisplay');
+        const totalEl         = document.getElementById('totalDisplay');
+        const btnTotal        = document.getElementById('btnTotal');
+        const phoneInputField = document.getElementById('phoneDisplay');
+        const fullPhoneHidden = document.getElementById('fullPhoneNumber');
+        const checkoutForm    = document.getElementById('checkoutForm');
+
+        let appliedDiscount = 0;
+
+        // ── Phone (intl-tel-input) ────────────────────────────────────────
+        const phoneInput = window.intlTelInput(phoneInputField, {
+            initialCountry:     "eg",
+            preferredCountries: ["eg", "sa", "ae", "jo"],
+            separateDialCode:   true,
+            utilsScript: "https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.19/js/utils.js"
+        });
+
+        checkoutForm.addEventListener('submit', function () {
+            fullPhoneHidden.value = phoneInput.getNumber();
+        });
+
+        // ── حساب الإجمالي ─────────────────────────────────────────────────
+        function recalcTotal() {
+            const opt      = select.options[select.selectedIndex];
+            const rate     = parseFloat(opt.dataset?.rate || '0');
+            const free     = parseFloat(opt.dataset?.free || '0');
+            let   shipping = 0;
+
+            if (!select.value) {
+                shipEl.textContent = 'Select governorate';
+                shipEl.className   = 'cart-summary-note';
+            } else {
+                shipping           = (free > 0 && subtotal >= free) ? 0 : rate;
+                shipEl.textContent = shipping === 0 ? 'Free 🎉' : 'EGP ' + fmt(shipping);
+                shipEl.className   = shipping === 0 ? 'shipping-free' : '';
+            }
+
+            // ← dealDiscount هنا
+            const total          = subtotal - dealDiscount - appliedDiscount + shipping;
+            totalEl.textContent  = 'EGP ' + fmt(total);
+            btnTotal.textContent = fmt(total);
+        }
+
+        // ── تطبيق الـ Deal Discount من أول تحميل الصفحة ───────────────────
+        recalcTotal();
+
+        select.addEventListener('change', recalcTotal);
+
+        // ── Promo Code ────────────────────────────────────────────────────
+        document.getElementById('applyPromoBtn').addEventListener('click', async () => {
+            const code = document.getElementById('promoInput').value.trim();
+
+            if (!code) {
+                showPromoMsg('Please enter a promo code.', false);
+                return;
+            }
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            const res  = await fetch('?handler=ValidatePromo', {
+                method:  'POST',
+                headers: {
+                    'Content-Type':               'application/x-www-form-urlencoded',
+                    'RequestVerificationToken':   token
+                },
+                body: `code=${encodeURIComponent(code)}&subtotal=${subtotal}`
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                appliedDiscount = data.discount;
+                document.getElementById('promoHidden').value          = code;
+                document.getElementById('discountLabel').textContent  = data.discountText;
+                document.getElementById('discountDisplay').textContent = '— EGP ' + fmt(data.discount);
+                document.getElementById('discountRow').style.display  = '';
+                showPromoMsg(data.message, true);
+            } else {
+                appliedDiscount = 0;
+                document.getElementById('promoHidden').value         = '';
+                document.getElementById('discountRow').style.display = 'none';
+                showPromoMsg(data.message, false);
+            }
+
+            recalcTotal();
+        });
+
+        function showPromoMsg(msg, success) {
+            const el      = document.getElementById('promoMessage');
+            el.textContent = msg;
+            el.className   = 'mt-2 small ' + (success ? 'promo-success' : 'promo-error');
+            el.style.display = '';
+        }
+
+        function fmt(n) {
+            return n.toLocaleString('en-EG', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+        }
+    </script>
+}
+
+
+
+===== FILE: Pages/Products/Index.cshtml =====
+@page
+@model ZamaneStore.Pages.Products.IndexModel
+@{
+    ViewData["Title"] = "Catalog";
+    ViewData["Description"] = "Browse the full Zamané catalog — luxury watches delivered across Egypt.";
+}
+
+<!-- ══ PAGE HEADER ═══════════════════════════════════════════════════════ -->
+<div class="zs-page-hero">
+    <h1 class="zs-page-title">Catalog</h1>
+    <p class="zs-page-sub">
+        @if (!string.IsNullOrEmpty(Model.CategoryName))
+        {
+            <text>@Model.CategoryName — </text>
+        }
+        @Model.TotalCount watch@(Model.TotalCount != 1 ? "es" : "")
+        @if (!string.IsNullOrEmpty(Model.SearchTerm))
+        {
+            <text>for "@Model.SearchTerm"</text>
+        }
+    </p>
+</div>
+
+<!-- ══ SEARCH BAR ════════════════════════════════════════════════════════ -->
+<div class="zs-search-bar">
+    <form method="get" class="zs-search-form" id="search-form">
+        <svg class="zs-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+        </svg>
+        <input type="search" name="q" value="@Model.SearchTerm"
+               id="search-input"
+               class="zs-search-input"
+               placeholder="Search watches…"
+               autocomplete="off" />
+        @if (!string.IsNullOrEmpty(Model.SearchTerm))
+        {
+            var clearUrl = Model.CategoryId.HasValue
+            ? $"/Products?categoryId={Model.CategoryId}"
+            : "/Products";
+            <a href="@clearUrl" class="zs-search-clear" aria-label="Clear">✕</a>
+        }
+    </form>
+</div>
+
+<!-- ══ PRODUCTS GRID ═════════════════════════════════════════════════════ -->
+<div class="zs-page-body">
+    <div id="product-results-area">
+        @if (!Model.Products.Any())
+        {
+            <div class="zs-empty">
+                <p>No watches found@(Model.SearchTerm != null ? $" for \"{Model.SearchTerm}\"" : "").</p>
+                @if (Model.SearchTerm != null)
+                {
+                    <a href="@(Model.CategoryId.HasValue ? $"/Products?categoryId={Model.CategoryId}" : "/Products")"
+                       class="zs-text-link">Clear search</a>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="zs-catalog-grid">
+                @foreach (var product in Model.Products)
+                {
+                    <div class="zs-prod-card">
+                        <div class="zs-prod-img-wrap">
+                            <a asp-page="/Products/Detail"
+                               asp-route-id="@product.Id"
+                               asp-route-name="@product.Name.ToLower().Replace(" ", "-")">
+                                <img src="@(product.ImagePath ?? "/images/no-image.webp")"
+                                     alt="@product.Name"
+                                     loading="lazy" />
+                            </a>
+                            @if (product.StockQuantity == 0)
+                            {
+                                <span class="zs-out-badge">Out of Stock</span>
+                            }
+                            @if (product.StockQuantity > 0)
+                            {
+                                <form method="post" asp-page="/Cart/Index" asp-page-handler="Add" class="zs-quick-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="productId" value="@product.Id" />
+                                    <input type="hidden" name="quantity" value="1" />
+                                    <button type="submit" class="quick-add">+ Add to Cart</button>
+                                </form>
+                            }
+                        </div>
+                        <a asp-page="/Products/Detail" asp-route-id="@product.Id" style="display:block">
+                            <p class="product-name">@product.Name</p>
+                            <p class="product-price">LE @product.Price.ToString("N0")</p>
+                        </a>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@section Head {
+    <style>
+        /* ── PAGE HERO ─────────────────────────── */
+        .zs-page-hero {
+            padding: calc(var(--header-h) + 2rem) 1.5rem 2rem;
+            text-align: center;
+        }
+
+        .zs-page-title {
+            font-family: var(--font-display);
+            font-size: clamp(1.8rem, 5vw, 3rem);
+            font-weight: 300;
+            font-style: italic;
+            color: var(--white);
+            line-height: 1;
+            margin-bottom: .3rem;
+        }
+
+        .zs-page-sub {
+            font-size: .65rem;
+            letter-spacing: .15em;
+            text-transform: uppercase;
+            color: var(--sand-light);
+            font-weight: bold;
+        }
+
+        /* ── SEARCH BAR ────────────────────────── */
+        .zs-search-bar {
+            padding: 0 1.5rem 2rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .zs-search-form {
+            position: relative;
+            width: 100%;
+            max-width: 420px;
+            display: flex;
+            align-items: center;
+            border: 1px solid rgba(255,255,255,.18);
+            border-radius: 1px;
+        }
+
+        .zs-search-icon {
+            width: 15px;
+            height: 15px;
+            color: var(--sand-light);
+            margin-left: 1rem;
+            flex-shrink: 0;
+        }
+
+        .zs-search-input {
+            flex: 1;
+            padding: .75rem 1rem;
+            background: transparent;
+            border: none;
+            color: var(--white);
+            font-family: var(--font-body);
+            font-size: .72rem;
+            letter-spacing: .05em;
+            outline: none;
+        }
+
+            .zs-search-input::placeholder {
+                color: rgba(255,255,255,.3);
+            }
+
+        .zs-search-clear {
+            padding: 0 1rem;
+            color: rgba(255,255,255,.4);
+            font-size: .8rem;
+            transition: color var(--transition);
+            cursor: pointer;
+        }
+
+            .zs-search-clear:hover {
+                color: var(--white);
+            }
+
+        /* ── PAGE BODY ─────────────────────────── */
+        .zs-page-body {
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 2rem 1rem 4rem;
+        }
+
+        .zs-empty {
+            text-align: center;
+            padding: 5rem 0;
+            font-size: .8rem;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--mid);
+        }
+
+        .zs-text-link {
+            display: inline-block;
+            margin-top: 1rem;
+            font-size: .7rem;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--dark);
+            border-bottom: 1px solid currentColor;
+        }
+
+        /* ── CATALOG GRID ──────────────────────── */
+        .zs-catalog-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+        }
+
+        @@media (max-width: 1100px) {
+            .zs-catalog-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @@media (max-width: 768px) {
+            .zs-catalog-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: .75rem;
+            }
+        }
+
+        /* ── PRODUCT CARD ──────────────────────── */
+        .zs-prod-card {
+            display: block;
+            cursor: pointer;
+            color: var(--dark);
+            text-decoration: none;
+        }
+
+        .zs-prod-img-wrap {
+            position: relative;
+            overflow: hidden;
+            aspect-ratio: 3/4;
+            background: rgba(255,255,255,.07);
+        }
+
+            .zs-prod-img-wrap img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                transition: transform .55s ease;
+            }
+
+        .zs-prod-card:hover .zs-prod-img-wrap img {
+            transform: scale(1.05);
+        }
+
+        .zs-quick-form {
+            display: contents;
+        }
+
+        .zs-out-badge {
+            position: absolute;
+            top: .75rem;
+            right: .75rem;
+            background: rgba(26,21,16,.75);
+            color: var(--sand-light);
+            font-size: .58rem;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            padding: .3rem .65rem;
+        }
+
+        @@media (max-width: 600px) {
+            .zs-page-hero {
+                padding: calc(var(--header-h) + 1.5rem) 1.25rem 1.5rem;
+            }
+
+            .zs-search-bar {
+                padding: 0 1.25rem 1.5rem;
+            }
+
+            .zs-page-body {
+                padding: 1.5rem 1rem 3rem;
+            }
+        }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        /* Live search — debounced fetch, replaces #product-results-area */
+        var searchInput = document.getElementById('search-input');
+        var debounce;
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                clearTimeout(debounce);
+                debounce = setTimeout(function () {
+                    var q = searchInput.value;
+                    fetch('/Products?q=' + encodeURIComponent(q))
+                        .then(function (r) { return r.text(); })
+                        .then(function (html) {
+                            var doc     = new DOMParser().parseFromString(html, 'text/html');
+                            var newArea = doc.getElementById('product-results-area');
+                            var curArea = document.getElementById('product-results-area');
+                            var newSub  = doc.querySelector('.zs-page-sub');
+                            var curSub  = document.querySelector('.zs-page-sub');
+                            if (newArea && curArea) curArea.innerHTML = newArea.innerHTML;
+                            if (newSub  && curSub)  curSub.innerHTML  = newSub.innerHTML;
+                        })
+                        .catch(function (err) { console.error('Search error:', err); });
+                }, 300);
+            });
+
+            /* Block full-page form submit — search is handled via JS above */
+            var searchForm = document.getElementById('search-form');
+            if (searchForm) {
+                searchForm.addEventListener('submit', function (e) { e.preventDefault(); });
+            }
+        }
+    </script>
+}
+
+
+
+===== FILE: Pages/Products/Index.cshtml.cs =====
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using ZamaneStore.Data;
+using ZamaneStore.Modules.Catalog.Models;
+
+namespace ZamaneStore.Pages.Products;
+
+public class IndexModel : PageModel
+{
+    private readonly AppDbContext _db;
+    public IndexModel(AppDbContext db) => _db = db;
+
+    public List<Product> Products { get; private set; } = new();
+    public string? SearchTerm { get; private set; }
+    public int TotalCount { get; private set; }
+    public int? CategoryId { get; private set; }       
+    public string? CategoryName { get; private set; }
+
+    public async Task OnGetAsync(string? q, int? categoryId)
+    {
+        SearchTerm = q?.Trim();
+        CategoryId = categoryId;
+
+        var query = _db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive);
+
+        // ── فلتر الكاتيجوري ──────────────────────────────
+        if (categoryId.HasValue)
+        {
+            query = query.Where(p => p.CategoryId == categoryId.Value);
+
+            // اختياري: اجيب اسم الكاتيجوري للعرض في الهيدر
+            CategoryName = await _db.Categories
+                .Where(c => c.Id == categoryId.Value)
+                .Select(c => c.Name)
+                .FirstOrDefaultAsync();
+        }
+
+        // ── فلتر البحث ───────────────────────────────────
+        if (!string.IsNullOrEmpty(SearchTerm))
+        {
+            var lowerSearch = SearchTerm.ToLower();
+            query = query.Where(p => p.Name.ToLower().Contains(lowerSearch)
+                                  || (p.Description != null && p.Description.ToLower().Contains(lowerSearch)));
+        }
+
+        TotalCount = await query.CountAsync();
+        Products = await query
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync();
+    }
+
+}
+
+
+
+===== FILE: Pages/Products/Detail.cshtml =====
+@page "{id:int}/{name?}"
+@model ZamaneStore.Pages.Products.DetailModel
+@{
+    ViewData["Title"] = Model.Product.Name;
+    ViewData["Description"] = Model.Product.Description?.Substring(0, Math.Min(Model.Product.Description.Length, 160));
+
+    // نجمع كل الصور: الرئيسية + الإضافية
+    var allImages = new List<string>();
+    if (!string.IsNullOrEmpty(Model.Product.ImagePath))
+        allImages.Add(Model.Product.ImagePath);
+    allImages.AddRange(Model.Product.Images.Select(i => i.ImagePath));
+
+    var mainImage = allImages.FirstOrDefault() ?? "/images/no-image.webp";
+}
+
+@section Head {
+    <link rel="stylesheet" href="~/css/product-detail.css" asp-append-version="true" />
+}
+
+<section class="detail-page">
+
+    <!-- Breadcrumb -->
+    <nav class="detail-breadcrumb" aria-label="breadcrumb">
+        <a asp-page="/Index">Home</a>
+        <span class="bc-sep">/</span>
+        <a asp-page="/Products/Index">Catalog</a>
+        <span class="bc-sep">/</span>
+        <span class="bc-current">@Model.Product.Name</span>
+    </nav>
+
+    <div class="detail-layout">
+
+        <!-- ══ Left: Image Gallery ══════════════════════════════════════ -->
+        <div class="detail-img-col">
+
+            <!-- الصورة الكبيرة الرئيسية -->
+            <div class="detail-img-wrap">
+                <img id="mainProductImg"
+                     src="@mainImage"
+                     alt="@Model.Product.Name" />
+            </div>
+
+            <!-- Thumbnails — تظهر بس لو في أكتر من صورة -->
+            @if (allImages.Count > 1)
+            {
+                <div class="detail-thumbnails">
+                    @for (int i = 0; i < allImages.Count; i++)
+                    {
+                        <button type="button"
+                                class="detail-thumb-btn @(i == 0 ? "active" : "")"
+                                onclick="switchImage(this, '@allImages[i]')"
+                                aria-label="Image @(i + 1)">
+                            <img src="@allImages[i]"
+                                 alt="@Model.Product.Name — view @(i + 1)"
+                                 loading="lazy" />
+                        </button>
+                    }
+                </div>
+            }
+
+        </div>
+
+        <!-- ══ Right: Info + Add to Cart ══════════════════════════════ -->
+        <div class="detail-info-col">
+
+            <h1 class="detail-name">@Model.Product.Name</h1>
+
+            <p class="detail-price">EGP @Model.Product.Price.ToString("N2")</p>
+
+            <!-- Stock status -->
+            @if (Model.Product.StockQuantity > 0)
+            {
+                <span class="stock-badge stock-in">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+                    In Stock &mdash; @Model.Product.StockQuantity available
+                </span>
+            }
+            else
+            {
+                <span class="stock-badge stock-out">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                    Out of Stock
+                </span>
+            }
+
+            <div class="detail-divider"></div>
+
+            <!-- Description -->
+            @if (!string.IsNullOrWhiteSpace(Model.Product.Description))
+            {
+                <div class="detail-description">
+                    @Html.Raw(Model.Product.Description)
+                </div>
+            }
+
+            <!-- COD notice -->
+            <div class="detail-cod">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="1" y="3" width="15" height="13" rx="1" />
+                    <path d="M16 8h4l3 3v5h-7V8z" />
+                    <circle cx="5.5" cy="18.5" r="2.5" />
+                    <circle cx="18.5" cy="18.5" r="2.5" />
+                </svg>
+                <span><strong>Cash on Delivery</strong> — Pay when your order arrives.</span>
+            </div>
+
+            <!-- Add to Cart -->
+            @if (Model.Product.StockQuantity > 0)
+            {
+                <form method="post" asp-page-handler="AddToCart" asp-route-id="@Model.Product.Id" class="detail-form">
+                    @Html.AntiForgeryToken()
+
+                    <div class="detail-qty-wrap">
+                        <label class="detail-qty-label">Quantity</label>
+                        <input asp-for="Quantity"
+                               id="mainQty"
+                               type="number" min="1" max="@Model.Product.StockQuantity"
+                               class="detail-qty-input" />
+                    </div>
+
+                    <div class="detail-actions">
+                        <button type="submit" class="btn-add-cart" id="inlineCartBtn">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                                <line x1="3" y1="6" x2="21" y2="6" />
+                                <path d="M16 10a4 4 0 0 1-8 0" />
+                            </svg>
+                            Add to Cart
+                        </button>
+                        <a asp-page="/Products/Index" class="btn-back">← Back</a>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <a asp-page="/Products/Index" class="btn-back">← Continue Shopping</a>
+            }
+
+            <!-- Trust badges -->
+            <div class="detail-trust">
+                <div class="trust-badge">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+                    <span>Secure Order</span>
+                </div>
+                <div class="trust-badge">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></svg>
+                    <span>Easy Returns</span>
+                </div>
+                <div class="trust-badge">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                    <span>Fast Delivery</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</section>
+
+<!-- ─── Sticky Add-to-Cart Bar ─────────────────────────────────────── -->
+@if (Model.Product.StockQuantity > 0)
+{
+    <div class="sticky-cart-bar" id="stickyCartBar">
+        <div class="sticky-cart-info">
+            <span class="sticky-cart-name">@Model.Product.Name</span>
+            <span class="sticky-cart-price">EGP @Model.Product.Price.ToString("N2")</span>
+        </div>
+
+        <form method="post" asp-page-handler="AddToCart" asp-route-id="@Model.Product.Id" class="sticky-cart-form">
+            @Html.AntiForgeryToken()
+
+            <div class="sticky-qty">
+                <button type="button" class="qty-btn" onclick="stickyQtyChange(-1)">&#8722;</button>
+                <input type="number" name="Quantity" id="stickyQty"
+                       value="1" min="1" max="@Model.Product.StockQuantity" readonly />
+                <button type="button" class="qty-btn" onclick="stickyQtyChange(1)">&#43;</button>
+            </div>
+
+            <button type="submit" class="sticky-cart-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="14" height="14">
+                    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+                Add to Cart
+            </button>
+        </form>
+    </div>
+}
+
+<!-- ─── CSS للـ thumbnails (مضافة inline عشان مش محتاجة ملف منفصل) ── -->
+<style>
+    .detail-thumbnails {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+    }
+
+    .detail-thumb-btn {
+        padding: 0;
+        border: 2px solid #e9ecef;
+        border-radius: 8px;
+        background: none;
+        cursor: pointer;
+        transition: border-color .2s, opacity .2s;
+        overflow: hidden;
+        width: 68px;
+        height: 68px;
+        flex-shrink: 0;
+    }
+
+        .detail-thumb-btn img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .detail-thumb-btn:hover {
+            border-color: #adb5bd;
+        }
+
+        .detail-thumb-btn.active {
+            border-color: #e94560;
+            opacity: 1;
+        }
+
+        .detail-thumb-btn:not(.active) {
+            opacity: .75;
+        }
+</style>
+
+<script>
+    // ── Gallery switcher ──────────────────────────────────────────────────
+    function switchImage(btn, src) {
+        document.getElementById('mainProductImg').src = src;
+        document.querySelectorAll('.detail-thumb-btn').forEach(function (b) {
+            b.classList.remove('active');
+        });
+        btn.classList.add('active');
+    }
+
+    // ── Sticky bar ────────────────────────────────────────────────────────
+    (function () {
+        var bar    = document.getElementById('stickyCartBar');
+        var anchor = document.getElementById('inlineCartBtn');
+        var max    = @Model.Product.StockQuantity;
+
+        if (!bar || !anchor) return;
+
+        var observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                bar.classList.toggle('visible', !entry.isIntersecting);
+            });
+        }, { threshold: 0 });
+
+        observer.observe(anchor);
+
+        window.stickyQtyChange = function (delta) {
+            var input = document.getElementById('stickyQty');
+            var val   = parseInt(input.value, 10) + delta;
+            input.value = Math.min(max, Math.max(1, val));
+        };
+    })();
+</script>
+
+
+
+===== FILE: Pages/Products/Detail.cshtml.cs =====
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using ZamaneStore.Data;
+using ZamaneStore.Infrastructure.Cart;
+using ZamaneStore.Modules.Analytics.Models;
+using ZamaneStore.Modules.Analytics.Services;
+using ZamaneStore.Modules.Catalog.Models;
+
+namespace ZamaneStore.Pages.Products;
+
+public class DetailModel : PageModel
+{
+    private readonly AppDbContext _db;
+    private readonly IAnalyticsService _analytics;
+
+    public DetailModel(AppDbContext db, IAnalyticsService analytics)
+    {
+        _db = db;
+        _analytics = analytics;
+    }
+
+    public Product Product { get; private set; } = null!;
+
+    [BindProperty]
+    public int Quantity { get; set; } = 1;
+
+    public string AddToCartKey { get; private set; } = string.Empty;
+
+    // ── GET ───────────────────────────────────────────────────────────────
+    public async Task<IActionResult> OnGetAsync(int id)
+    {
+        // Include الصور الإضافية بدل FindAsync العادية
+        var product = await _db.Products
+            .Include(p => p.Images.OrderBy(i => i.SortOrder))
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (product is null || !product.IsActive) return NotFound();
+
+        Product = product;
+
+        AddToCartKey = Guid.NewGuid().ToString();
+        TempData["ATC_Key_" + id] = AddToCartKey;
+
+        return Page();
+    }
+
+    // ── POST: Add to Cart ─────────────────────────────────────────────────
+    public async Task<IActionResult> OnPostAddToCartAsync(int id, string addToCartKey)
+    {
+        // Include الصور هنا برضو عشان المنتج يكون كامل
+        var product = await _db.Products
+            .Include(p => p.Images.OrderBy(i => i.SortOrder))
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (product is null || !product.IsActive) return NotFound();
+
+        if (Quantity < 1) Quantity = 1;
+        if (Quantity > product.StockQuantity) Quantity = product.StockQuantity;
+
+        // الكارت بيأخذ الصورة الرئيسية بس (ImagePath)
+        CartSessionHelper.AddOrUpdate(HttpContext.Session, new CartItem
+        {
+            ProductId = product.Id,
+            Name = product.Name,
+            Price = product.Price,
+            Quantity = Quantity,
+            ImagePath = product.ImagePath
+        });
+
+        // ── Analytics ─────────────────────────────────────────────────────
+        var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
+        var idemKey = Guid.NewGuid().ToString();
+
+        await _analytics.TrackEventAsync(new AnalyticsEvent
+        {
+            IdempotencyKey = idemKey,
+            SessionId = sessionId,
+            EventType = AnalyticsEventType.AddToCart,
+            Path = $"/Products/Detail?id={id}",
+            PageName = $"Product: {product.Name}",
+            Timestamp = DateTime.UtcNow,
+            ProductId = product.Id,
+            ProductName = product.Name,
+            Quantity = Quantity
+        });
+
+        TempData["CartMessage"] = $"'{product.Name}' added to cart.";
+        return RedirectToPage("/Cart/Index");
+    }
+}
+
+
+===== FILE: Pages/Index.cshtml =====
+@page
+@model ZamaneStore.Pages.IndexModel
+@{
+    ViewData["Title"] = "Home";
+    ViewData["Description"] = "Shop quality watches at Zamané — Cash on Delivery across all Egypt.";
+}
+
+<!-- ══ HERO ════════════════════════════════════════════════════════════ -->
+<section class="hero" id="home">
+    <div class="hero-bg">
+        <picture class="hero-picture">
+            <source media="(max-width: 480px)"
+                    srcset="https://zamane25.myshopify.com/cdn/shop/files/Untitled_design_9.png?v=1769848002&width=416" />
+            <source media="(max-width: 768px)"
+                    srcset="https://zamane25.myshopify.com/cdn/shop/files/Untitled_design_10.png?v=1769848055&width=800" />
+            <img src="https://zamane25.myshopify.com/cdn/shop/files/Untitled_design_10.png?v=1769848055&width=1600"
+                 alt="Zamané Hero"
+                 class="hero-img" />
+        </picture>
+        <div class="hero-overlay"></div>
+    </div>
+    <div class="hero-logo"></div>
+</section>
+
+<!-- ══ MARQUEE ══════════════════════════════════════════════════════════ -->
+<div class="marquee-wrap">
+    <div class="marquee-track">
+        <span>Time doesn't own you. You own it.</span>
+        <span>Time doesn't own you. You own it.</span>
+        <span>Time doesn't own you. You own it.</span>
+        <span>Time doesn't own you. You own it.</span>
+        <span>Time doesn't own you. You own it.</span>
+        <span>Time doesn't own you. You own it.</span>
+    </div>
+</div>
+
+<!-- ══ NEW ARRIVALS ═════════════════════════════════════════════════════ -->
+<section class="section best-sellers" id="bestsellers">
+    <h2 class="section-title">New Arrivals</h2>
+
+    @if (!Model.FeaturedProducts.Any())
+    {
+        <div style="text-align:center;padding:4rem 0;color:var(--mid);">
+            <p style="font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;">
+                No products available yet. Check back soon!
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="products-slider-wrapper">
+            <div class="products-grid" id="bestsellers-grid">
+                @foreach (var product in Model.FeaturedProducts)
+                {
+                    <div class="product-card">
+                        <div class="product-img-wrap">
+                            <a asp-page="/Products/Detail"
+                               asp-route-id="@product.Id"
+                               asp-route-name="@product.Name.ToLower().Replace(" ", "-")">
+                                <img src="@(product.ImagePath ?? "/images/no-image.webp")"
+                                     alt="@product.Name"
+                                     loading="lazy" />
+                            </a>
+                            <form method="post" asp-page="/Cart/Index" asp-page-handler="Add">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="productId" value="@product.Id" />
+                                <input type="hidden" name="quantity" value="1" />
+                                <button type="submit" class="quick-add">+ Add to Cart</button>
+                            </form>
+                        </div>
+                        <a asp-page="/Products/Detail" asp-route-id="@product.Id" style="display:block;">
+                            <p class="product-name">@product.Name</p>
+                            <p class="product-price">LE @product.Price.ToString("N0")</p>
+                        </a>
+                    </div>
+                }
+            </div>
+            <button class="slider-arrow arrow-left" id="bs-prev" aria-label="Previous">&#8592;</button>
+            <button class="slider-arrow arrow-right" id="bs-next" aria-label="Next">&#8594;</button>
+        </div>
+    }
+</section>
+
+<!-- ══ COLLECTIONS ══════════════════════════════════════════════════════ -->
+<section class="section collections-section" id="collections">
+    <h2 class="section-title">Collections</h2>
+    <div class="collections-grid">
+
+        @foreach (var cat in Model.Categories)
+        {
+            <a href="/Products?categoryId=@cat.Id" class="collection-card">
+                <div class="collection-img-wrap">
+                    @if (!string.IsNullOrEmpty(cat.ImagePath))
+                    {
+                        <img src="@cat.ImagePath" alt="@cat.Name" loading="lazy" />
+                    }
+                    else
+                    {
+                        <img src="/images/default-category.jpg" alt="No image" loading="lazy" />
+                    }
+                </div>
+                <p class="collection-name">@cat.Name</p>
+            </a>
+        }
+
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        /* ── HERO BG PAN ANIMATION ON LOAD ──── */
+        window.addEventListener('load', function () {
+            var heroBg = document.querySelector('.hero-bg');
+            if (heroBg) heroBg.classList.add('loaded');
+        });
+
+        /* ── PRODUCTS SLIDER ─────────────────── */
+        var grid   = document.getElementById('bestsellers-grid');
+        var bsPrev = document.getElementById('bs-prev');
+        var bsNext = document.getElementById('bs-next');
+
+        if (grid && bsPrev && bsNext) {
+            function getScrollAmount() {
+                var card = grid.querySelector('.product-card');
+                return card ? card.offsetWidth + 16 : 300;
+            }
+            bsNext.addEventListener('click', function () {
+                grid.scrollBy({ left: getScrollAmount(), behavior: 'smooth' });
+            });
+            bsPrev.addEventListener('click', function () {
+                grid.scrollBy({ left: -getScrollAmount(), behavior: 'smooth' });
+            });
+        }
+    </script>
+}
+
+
+
+===== FILE: Pages/Index.cshtml.cs =====
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using ZamaneStore.Data;
+using ZamaneStore.Modules.Catalog.Models;
+
+namespace ZamaneStore.Pages;
+
+public class IndexModel : PageModel
+{
+    private readonly AppDbContext _db;
+    public IndexModel(AppDbContext db) => _db = db;
+
+    public List<Product> FeaturedProducts { get; private set; } = new();
+    public List<Category> Categories { get; private set; } = new();
+
+    public async Task OnGetAsync()
+    {
+        FeaturedProducts = await _db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive && p.StockQuantity > 0)
+            .OrderByDescending(p => p.CreatedAt)
+            .Take(8)
+            .ToListAsync();
+
+        Categories = await _db.Categories
+            .AsNoTracking()
+            .ToListAsync();
+    }
+}
+
+
+

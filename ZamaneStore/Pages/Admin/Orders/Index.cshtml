@@ -140,7 +140,7 @@
                                         <tbody>
                                             @{
                                                 var subTotal = order.Items.Sum(i => i.LineTotal);
-                                                var shippingFee = order.TotalAmount - subTotal;
+                                                var shippingFee = order.ShippingCost;
                                             }
                                             @foreach (var item in order.Items)
                                             {
@@ -156,9 +156,32 @@
                                                 <td colspan="2" class="text-end fw-bold">Subtotal:</td>
                                                 <td class="text-end">EGP @subTotal.ToString("N0")</td>
                                             </tr>
+
+                                            @if (order.DealDiscountAmount > 0)
+                                            {
+                                                <tr class="text-success">
+                                                    <td colspan="2" class="text-end fw-bold">
+                                                        <i class="bi bi-gift-fill me-1"></i> Deal Discount:
+                                                    </td>
+                                                    <td class="text-end">— EGP @order.DealDiscountAmount.ToString("N0")</td>
+                                                </tr>
+                                            }
+
+                                            @if (order.DiscountAmount > 0)
+                                            {
+                                                <tr class="text-success">
+                                                    <td colspan="2" class="text-end fw-bold">
+                                                        <i class="bi bi-ticket-perforated me-1"></i> Promo Discount:
+                                                    </td>
+                                                    <td class="text-end">— EGP @order.DiscountAmount.ToString("N0")</td>
+                                                </tr>
+                                            }
+
                                             <tr>
                                                 <td colspan="2" class="text-end fw-bold">Shipping:</td>
-                                                <td class="text-end">EGP @shippingFee.ToString("N0")</td>
+                                                <td class="text-end">
+                                                    @(order.ShippingCost == 0 ? "Free 🎉" : $"EGP {order.ShippingCost:N0}")
+                                                </td>
                                             </tr>
                                             <tr>
                                                 <td colspan="2" class="text-end fw-bold">Total:</td>

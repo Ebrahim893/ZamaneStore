@@ -2,9 +2,10 @@
 @model ZamaneStore.Pages.Admin.Orders.PrintModel
 @{
     Layout = null;
-    decimal subTotal    = Model.Order.Items.Sum(i => i.LineTotal);
-    decimal discount    = Model.Order.DiscountAmount;
-    decimal shippingFee = Model.Order.TotalAmount - subTotal + discount;
+    decimal subTotal = Model.Order.Items.Sum(i => i.LineTotal);
+    decimal dealDiscount = Model.Order.DealDiscountAmount;
+    decimal promoDiscount = Model.Order.DiscountAmount;
+    decimal shippingFee = Model.Order.ShippingCost;  // ← من الداتابيز مباشرة
 }
 <!DOCTYPE html>
 <html>
@@ -72,23 +73,36 @@
                     <td class="text-end">EGP @subTotal.ToString("N0")</td>
                 </tr>
 
-                @if (discount > 0)
+                @if (dealDiscount > 0)
                 {
                     <tr class="text-success">
                         <td colspan="3" class="text-end">
-                            Discount
+                            <i class="bi bi-gift-fill me-1"></i> Deal Discount:
+                        </td>
+                        <td class="text-end">— EGP @dealDiscount.ToString("N0")</td>
+                    </tr>
+                }
+
+                @if (promoDiscount > 0)
+                {
+                    <tr class="text-success">
+                        <td colspan="3" class="text-end">
+                            Promo Discount
                             @if (Model.Order.PromoCode != null)
                             {
                                 <span class="badge bg-success ms-1">@Model.Order.PromoCode.Code</span>
-                            }:
+                            }
+    :
                         </td>
-                        <td class="text-end">— EGP @discount.ToString("N0")</td>
+                        <td class="text-end">— EGP @promoDiscount.ToString("N0")</td>
                     </tr>
                 }
 
                 <tr>
                     <td colspan="3" class="text-end">Shipping Fee:</td>
-                    <td class="text-end">EGP @shippingFee.ToString("N0")</td>
+                    <td class="text-end">
+                        @(shippingFee == 0 ? "Free 🎉" : $"EGP {shippingFee:N0}")
+                    </td>
                 </tr>
                 <tr>
                     <td colspan="3" class="text-end"><strong>Grand Total:</strong></td>
