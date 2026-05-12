@@ -166,6 +166,15 @@
                                                     <td class="text-end">— EGP @order.DealDiscountAmount.ToString("N0")</td>
                                                 </tr>
                                             }
+                                            @if (order.ProductDiscountAmount > 0)
+                                            {
+                                                <tr class="text-success">
+                                                    <td colspan="2" class="text-end fw-bold">
+                                                        <i class="bi bi-percent me-1"></i> Product Discount:
+                                                    </td>
+                                                    <td class="text-end">— EGP @order.ProductDiscountAmount.ToString("N0")</td>
+                                                </tr>
+                                            }
 
                                             @if (order.DiscountAmount > 0)
                                             {

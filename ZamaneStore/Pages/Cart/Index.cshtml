@@ -72,8 +72,29 @@
                             <p class="cart-row-name">@item.Name</p>
                         </div>
 
-                        
-                        <p class="cart-row-price">EGP @item.Price.ToString("N2")</p>
+
+                        @if (Model.Discounts.TryGetValue(item.ProductId, out var cartDisc))
+                        {
+                            <div>
+                                <span style="text-decoration:line-through;opacity:.5;font-size:.7rem;">
+                                    EGP @item.Price.ToString("N0")
+                                </span>
+                                <br />
+                                <span class="cart-row-price" style="color:#c0392b;">
+                                    EGP @cartDisc.DiscountedPrice.ToString("N0")
+                                </span>
+                                <br />
+                                <span style="background:#c0392b;color:#fff;font-size:.55rem;font-weight:700;
+                                 letter-spacing:.08em;text-transform:uppercase;
+                                 padding:.15rem .4rem;border-radius:1px;">
+                                    @cartDisc.Label
+                                </span>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="cart-row-price">EGP @item.Price.ToString("N2")</p>
+                        }
 
                         
                         <div class="cart-row-qty">
@@ -128,6 +149,23 @@
                         <span>Items (@Model.CartItems.Sum(c => c.Quantity))</span>
                         <span>EGP @Model.SubTotal.ToString("N2")</span>
                     </div>
+
+                    @if (Model.DiscountTotal > 0)
+                    {
+                        <div class="cart-summary-row" style="color:#c0392b;">
+                            <span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="2" width="12" height="12" style="margin-right:.3rem;">
+                                    <line x1="19" y1="5" x2="5" y2="19" />
+                                    <circle cx="6.5" cy="6.5" r="2.5" />
+                                    <circle cx="17.5" cy="17.5" r="2.5" />
+                                </svg>
+                                Product Discount
+                            </span>
+                            <span>— EGP @Model.DiscountTotal.ToString("N2")</span>
+                        </div>
+                    }
+
                     <div class="cart-summary-row">
                         <span>Shipping</span>
                         <span class="cart-summary-note">Calculated at checkout</span>
@@ -136,7 +174,7 @@
 
                 <div class="cart-summary-total">
                     <span>Subtotal</span>
-                    <span>EGP @Model.SubTotal.ToString("N2")</span>
+                    <span>EGP @Model.SubTotalAfterDiscount.ToString("N2")</span>
                 </div>
 
                 <a asp-page="/Checkout/Index" class="checkout-cta">Proceed to Checkout</a>

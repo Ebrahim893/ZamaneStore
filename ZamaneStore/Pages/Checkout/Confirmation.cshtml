@@ -75,6 +75,16 @@
                         <span>— EGP @Model.Order.DealDiscountAmount.ToString("N0")</span>
                     </div>
                 }
+                @if (Model.Order.ProductDiscountAmount > 0)
+                {
+                    <div class="cart-summary-row text-success">
+                        <span>
+                            <i class="bi bi-percent me-1"></i>
+                            Product Discount
+                        </span>
+                        <span>— EGP @Model.Order.ProductDiscountAmount.ToString("N0")</span>
+                    </div>
+                }
 
                 @if (Model.Order.DiscountAmount > 0)
                 {

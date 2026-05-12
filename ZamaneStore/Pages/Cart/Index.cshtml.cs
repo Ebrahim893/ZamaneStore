@@ -4,6 +4,7 @@ using ZamaneStore.Data;
 using ZamaneStore.Infrastructure.Cart;
 using ZamaneStore.Modules.Analytics.Models;
 using ZamaneStore.Modules.Analytics.Services;
+using ZamaneStore.Modules.Orders.Services;
 
 namespace ZamaneStore.Pages.Cart;
 
@@ -11,22 +12,27 @@ public class IndexModel : PageModel
 {
     private readonly AppDbContext _db;
     private readonly IAnalyticsService _analytics;
+    private readonly DiscountService _discounts;
 
-    public IndexModel(AppDbContext db, IAnalyticsService analytics)
+    public IndexModel(AppDbContext db, IAnalyticsService analytics, DiscountService discounts)
     {
         _db = db;
         _analytics = analytics;
+        _discounts = discounts;
     }
 
     public List<CartItem> CartItems { get; private set; } = new();
     public decimal SubTotal { get; private set; }
+    public decimal DiscountTotal { get; private set; }
+    public decimal SubTotalAfterDiscount { get; private set; }
     public string? Message { get; private set; }
 
-    public void OnGet()
+    public Dictionary<int, DiscountedProduct> Discounts { get; private set; } = new();
+
+    public async Task OnGetAsync()
     {
-        LoadCart();
+        await LoadCartAsync();
         Message = TempData["CartMessage"] as string;
-        // CartViewed is tracked by middleware (GET /Cart/Index)
     }
 
     public async Task<IActionResult> OnPostAddAsync(int productId, int quantity,
@@ -34,7 +40,6 @@ public class IndexModel : PageModel
     {
         var product = await _db.Products.FindAsync(productId);
         if (product is null || !product.IsActive) return RedirectToPage();
-
         if (quantity < 1) quantity = 1;
 
         CartSessionHelper.AddOrUpdate(HttpContext.Session, new CartItem
@@ -46,14 +51,8 @@ public class IndexModel : PageModel
             ImagePath = product.ImagePath
         });
 
-        // FIX: Always generate a fresh GUID so every "Add to Cart" action
-        // is recorded as a new event, even from the same session/product.
-        // The old code reused the key passed from the form which could be
-        // the same across multiple clicks, causing the second click to be
-        // silently ignored by the idempotency check.
         var idemKey = Guid.NewGuid().ToString();
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
-
         await _analytics.TrackEventAsync(new AnalyticsEvent
         {
             IdempotencyKey = idemKey,
@@ -89,9 +88,22 @@ public class IndexModel : PageModel
         return RedirectToPage();
     }
 
-    private void LoadCart()
+    private async Task LoadCartAsync()
     {
         CartItems = CartSessionHelper.GetCart(HttpContext.Session);
         SubTotal = CartItems.Sum(c => c.LineTotal);
+
+        if (CartItems.Any())
+        {
+            var productIds = CartItems.Select(c => c.ProductId).ToList();
+            Discounts = await _discounts.GetActiveDiscountsAsync(productIds);
+
+            DiscountTotal = CartItems.Sum(item =>
+                Discounts.TryGetValue(item.ProductId, out var d)
+                    ? d.DiscountAmount * item.Quantity
+                    : 0);
+        }
+
+        SubTotalAfterDiscount = SubTotal - DiscountTotal;
     }
 }

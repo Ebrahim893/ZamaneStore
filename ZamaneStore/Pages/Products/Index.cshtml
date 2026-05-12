@@ -5,6 +5,7 @@
     ViewData["Description"] = "Browse the full Zamané catalog — luxury watches delivered across Egypt.";
 }
 
+
 <!-- ══ PAGE HEADER ═══════════════════════════════════════════════════════ -->
 <div class="zs-page-hero">
     <h1 class="zs-page-title">Catalog</h1>
@@ -62,32 +63,48 @@
             <div class="zs-catalog-grid">
                 @foreach (var product in Model.Products)
                 {
-                    <div class="zs-prod-card">
-                        <div class="zs-prod-img-wrap">
-                            <a asp-page="/Products/Detail"
-                               asp-route-id="@product.Id"
-                               asp-route-name="@product.Name.ToLower().Replace(" ", "-")">
+                    var slug = product.Name.ToLower().Replace(" ", "-");
+                    var detailUrl = $"/Products/Detail/{product.Id}/{slug}";
+
+                    <div class="product-card">
+                        <div class="product-img-wrap">
+
+                            @* بادج الخصم على الصورة *@
+                            @if (Model.Discounts.TryGetValue(product.Id, out var discIdx))
+                            {
+                                <span class="discount-badge">@discIdx.Label</span>
+                            }
+
+                            <a href="@detailUrl">
                                 <img src="@(product.ImagePath ?? "/images/no-image.webp")"
-                                     alt="@product.Name"
-                                     loading="lazy" />
+                                     alt="@product.Name" loading="lazy" />
                             </a>
-                            @if (product.StockQuantity == 0)
-                            {
-                                <span class="zs-out-badge">Out of Stock</span>
-                            }
-                            @if (product.StockQuantity > 0)
-                            {
-                                <form method="post" asp-page="/Cart/Index" asp-page-handler="Add" class="zs-quick-form">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="productId" value="@product.Id" />
-                                    <input type="hidden" name="quantity" value="1" />
-                                    <button type="submit" class="quick-add">+ Add to Cart</button>
-                                </form>
-                            }
+                            <form method="post" asp-page="/Cart/Index" asp-page-handler="Add">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="productId" value="@product.Id" />
+                                <input type="hidden" name="quantity" value="1" />
+                                <button type="submit" class="quick-add">+ Add to Cart</button>
+                            </form>
                         </div>
-                        <a asp-page="/Products/Detail" asp-route-id="@product.Id" style="display:block">
+
+                        <a href="@detailUrl">
                             <p class="product-name">@product.Name</p>
-                            <p class="product-price">LE @product.Price.ToString("N0")</p>
+
+                            @if (Model.Discounts.TryGetValue(product.Id, out var discIdx2))
+                            {
+                                <div class="product-price-wrap">
+                                    <span class="product-price-original">
+                                        LE @product.Price.ToString("N0")
+                                    </span>
+                                    <span class="product-price-sale">
+                                        LE @discIdx2.DiscountedPrice.ToString("N0")
+                                    </span>
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="product-price">LE @product.Price.ToString("N0")</p>
+                            }
                         </a>
                     </div>
                 }
@@ -261,6 +278,33 @@
             letter-spacing: .12em;
             text-transform: uppercase;
             padding: .3rem .65rem;
+        }
+
+        .product-price-wrap {
+            display: flex;
+            align-items: center;
+            gap: .4rem;
+            flex-wrap: wrap;
+        }
+
+        .product-price-old {
+            text-decoration: line-through;
+            color: #999;
+            font-size: .8rem;
+        }
+
+        .product-price-sale {
+            color: #e94560;
+            font-weight: 700;
+        }
+
+        .product-discount-badge {
+            background: #e94560;
+            color: #fff;
+            font-size: .7rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 20px;
         }
 
         @@media (max-width: 600px) {

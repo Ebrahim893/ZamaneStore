@@ -223,6 +223,16 @@
                         <div class="small text-success opacity-75 ps-1">✓ @msg</div>
                     }
                 }
+                @if (Model.ProductDiscountTotal > 0)
+                {
+                    <div class="cart-summary-row text-success">
+                        <span>
+                            <i class="bi bi-percent me-1"></i>
+                            Product Discount
+                        </span>
+                        <span>— EGP @Model.ProductDiscountTotal.ToString("N0")</span>
+                    </div>
+                }
                 <!-- صف الخصم — مخفي لحد ما يتطبق كود -->
                 <div class="cart-summary-row text-success" id="discountRow" style="display:none">
                     <span>Discount (<span id="discountLabel"></span>)</span>
@@ -248,6 +258,7 @@
         // ── المتغيرات الأساسية ────────────────────────────────────────────
         const subtotal     = @Model.SubTotal;
         const dealDiscount = @Model.DealResult.DiscountAmount;
+        const productDiscount = @Model.ProductDiscountTotal;
         const select          = document.getElementById('governorateSelect');
         const shipEl          = document.getElementById('shippingDisplay');
         const totalEl         = document.getElementById('totalDisplay');
@@ -287,7 +298,7 @@
             }
 
             // ← dealDiscount هنا
-            const total          = subtotal - dealDiscount - appliedDiscount + shipping;
+            const total = subtotal - dealDiscount - productDiscount - appliedDiscount + shipping;
             totalEl.textContent  = 'EGP ' + fmt(total);
             btnTotal.textContent = fmt(total);
         }

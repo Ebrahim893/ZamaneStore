@@ -10,7 +10,6 @@ using ZamaneStore.Modules.Orders.Models;
 using ZamaneStore.Modules.Shipping.Services;
 using ZamaneStore.Modules.Orders.Services;
 
-
 namespace ZamaneStore.Pages.Checkout;
 
 public class IndexModel : PageModel
@@ -19,13 +18,17 @@ public class IndexModel : PageModel
     private readonly IShippingService _shipping;
     private readonly IAnalyticsService _analytics;
     private readonly DealService _deals;
+    private readonly DiscountService _discounts; // ← أضف
 
-    public IndexModel(AppDbContext db, IShippingService shipping, IAnalyticsService analytics, DealService deals)
+    public IndexModel(AppDbContext db, IShippingService shipping,
+                      IAnalyticsService analytics, DealService deals,
+                      DiscountService discounts) // ← أضف
     {
         _db = db;
         _shipping = shipping;
         _analytics = analytics;
         _deals = deals;
+        _discounts = discounts; // ← أضف
     }
 
     public List<CartItem> CartItems { get; private set; } = new();
@@ -34,6 +37,8 @@ public class IndexModel : PageModel
     public decimal ShippingCost { get; private set; }
     public decimal TotalAmount { get; private set; }
     public DealResult DealResult { get; private set; } = new();
+    public decimal ProductDiscountTotal { get; private set; }
+
 
     [BindProperty]
     public CheckoutInput Input { get; set; } = new();
@@ -46,6 +51,15 @@ public class IndexModel : PageModel
         ShippingRates = await _shipping.GetAllRatesAsync();
         SubTotal = CartItems.Sum(c => c.LineTotal);
         DealResult = await _deals.CalculateAsync(CartItems, SubTotal);
+
+        // ← أضف
+        var productIds = CartItems.Select(c => c.ProductId).ToList();
+        var discountMap = await _discounts.GetActiveDiscountsAsync(productIds);
+        ProductDiscountTotal = CartItems.Sum(item =>
+            discountMap.TryGetValue(item.ProductId, out var d)
+                ? d.DiscountAmount * item.Quantity
+                : 0);
+
         TotalAmount = SubTotal - DealResult.DiscountAmount;
 
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
@@ -152,9 +166,20 @@ public class IndexModel : PageModel
             }
         }
 
+        // ── حساب الـ Product Discounts ────────────────────────────────────────
+        var productIds = CartItems.Select(c => c.ProductId).ToList();
+        var discountMap = await _discounts.GetActiveDiscountsAsync(productIds);
+        decimal productDiscountTotal = 0;
+
+        foreach (var item in CartItems)
+        {
+            if (discountMap.TryGetValue(item.ProductId, out var disc))
+                productDiscountTotal += disc.DiscountAmount * item.Quantity;
+        }
+
         // ── السقف الكلي 80% ───────────────────────────────────────────────────
         decimal totalDiscount = Math.Min(
-            discountAmount + dealDiscount,
+            discountAmount + dealDiscount + productDiscountTotal,
             SubTotal * 0.80m);
 
         TotalAmount = SubTotal - totalDiscount + ShippingCost;
@@ -184,6 +209,7 @@ public class IndexModel : PageModel
             SubTotal = SubTotal,
             DealId = dealResult.AppliedDeal?.Id,
             DealDiscountAmount = dealDiscount,
+            ProductDiscountAmount = productDiscountTotal, // ← أضف
             DiscountAmount = discountAmount,
             ShippingCost = ShippingCost,
             TotalAmount = TotalAmount,

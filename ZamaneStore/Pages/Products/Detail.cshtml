@@ -65,8 +65,22 @@
 
             <h1 class="detail-name">@Model.Product.Name</h1>
 
-            <p class="detail-price">EGP @Model.Product.Price.ToString("N2")</p>
-
+            @if (Model.ActiveDiscount != null)
+            {
+                <div class="detail-price-wrap">
+                    <span class="detail-price-original">
+                        LE @Model.Product.Price.ToString("N0")
+                    </span>
+                    <span class="detail-price-sale">
+                        LE @Model.ActiveDiscount.DiscountedPrice.ToString("N0")
+                    </span>
+                    <span class="detail-discount-badge">@Model.ActiveDiscount.Label</span>
+                </div>
+            }
+            else
+            {
+                <p class="detail-price">LE @Model.Product.Price.ToString("N0")</p>
+            }
             <!-- Stock status -->
             @if (Model.Product.StockQuantity > 0)
             {
@@ -163,7 +177,29 @@
     <div class="sticky-cart-bar" id="stickyCartBar">
         <div class="sticky-cart-info">
             <span class="sticky-cart-name">@Model.Product.Name</span>
-            <span class="sticky-cart-price">EGP @Model.Product.Price.ToString("N2")</span>
+
+            @if (Model.ActiveDiscount != null)
+            {
+                <span class="sticky-cart-price">
+                    <span style="text-decoration:line-through;opacity:.5;margin-right:.35rem;">
+                        EGP @Model.Product.Price.ToString("N0")
+                    </span>
+                    <span style="color:var(--sand-light);">
+                        EGP @Model.ActiveDiscount.DiscountedPrice.ToString("N0")
+                    </span>
+                    <span style="background:#c0392b;color:#fff;font-size:.55rem;font-weight:700;
+                                 letter-spacing:.08em;text-transform:uppercase;
+                                 padding:.15rem .4rem;border-radius:1px;margin-left:.25rem;">
+                        @Model.ActiveDiscount.Label
+                    </span>
+                </span>
+            }
+            else
+            {
+                <span class="sticky-cart-price">
+                    EGP @Model.Product.Price.ToString("N2")
+                </span>
+            }
         </div>
 
         <form method="post" asp-page-handler="AddToCart" asp-route-id="@Model.Product.Id" class="sticky-cart-form">

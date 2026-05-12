@@ -31,6 +31,7 @@ builder.Services.AddScoped<IImageService, ImageService>();
 builder.Services.AddScoped<ZamaneStore.Modules.Analytics.Services.IAnalyticsService,
                      ZamaneStore.Modules.Analytics.Services.AnalyticsService>();
 builder.Services.AddScoped<ZamaneStore.Modules.Orders.Services.DealService>();
+builder.Services.AddScoped<ZamaneStore.Modules.Orders.Services.DiscountService>();
 builder.Services.AddHttpClient<ZamaneStore.Services.UmamiService>();
 
 

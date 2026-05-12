@@ -5,6 +5,7 @@
     decimal subTotal = Model.Order.Items.Sum(i => i.LineTotal);
     decimal dealDiscount = Model.Order.DealDiscountAmount;
     decimal promoDiscount = Model.Order.DiscountAmount;
+    decimal productDiscount = Model.Order.ProductDiscountAmount;
     decimal shippingFee = Model.Order.ShippingCost;  // ← من الداتابيز مباشرة
 }
 <!DOCTYPE html>
@@ -80,6 +81,13 @@
                             <i class="bi bi-gift-fill me-1"></i> Deal Discount:
                         </td>
                         <td class="text-end">— EGP @dealDiscount.ToString("N0")</td>
+                    </tr>
+                }
+                @if (productDiscount > 0)
+                {
+                    <tr class="text-success">
+                        <td colspan="3" class="text-end">Product Discount:</td>
+                        <td class="text-end">— EGP @productDiscount.ToString("N0")</td>
                     </tr>
                 }
 

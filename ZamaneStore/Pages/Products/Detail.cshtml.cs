@@ -6,6 +6,7 @@ using ZamaneStore.Infrastructure.Cart;
 using ZamaneStore.Modules.Analytics.Models;
 using ZamaneStore.Modules.Analytics.Services;
 using ZamaneStore.Modules.Catalog.Models;
+using ZamaneStore.Modules.Orders.Services; // ← أضف
 
 namespace ZamaneStore.Pages.Products;
 
@@ -13,24 +14,24 @@ public class DetailModel : PageModel
 {
     private readonly AppDbContext _db;
     private readonly IAnalyticsService _analytics;
+    private readonly DiscountService _discounts; // ← أضف
 
-    public DetailModel(AppDbContext db, IAnalyticsService analytics)
+    // ← عدّل الـ constructor
+    public DetailModel(AppDbContext db, IAnalyticsService analytics, DiscountService discounts)
     {
         _db = db;
         _analytics = analytics;
+        _discounts = discounts;
     }
 
     public Product Product { get; private set; } = null!;
-
     [BindProperty]
     public int Quantity { get; set; } = 1;
-
     public string AddToCartKey { get; private set; } = string.Empty;
+    public DiscountedProduct? ActiveDiscount { get; private set; } // ← أضف
 
-    // ── GET ───────────────────────────────────────────────────────────────
-    public async Task<IActionResult> OnGetAsync(int id)
+    public async Task<IActionResult> OnGetAsync(int id, string? name = null)
     {
-        // Include الصور الإضافية بدل FindAsync العادية
         var product = await _db.Products
             .Include(p => p.Images.OrderBy(i => i.SortOrder))
             .FirstOrDefaultAsync(p => p.Id == id);
@@ -38,17 +39,18 @@ public class DetailModel : PageModel
         if (product is null || !product.IsActive) return NotFound();
 
         Product = product;
-
         AddToCartKey = Guid.NewGuid().ToString();
         TempData["ATC_Key_" + id] = AddToCartKey;
+
+        // ← أضف بعد Product = product
+        var discMap = await _discounts.GetActiveDiscountsAsync(new[] { product.Id });
+        ActiveDiscount = discMap.TryGetValue(product.Id, out var d) ? d : null;
 
         return Page();
     }
 
-    // ── POST: Add to Cart ─────────────────────────────────────────────────
     public async Task<IActionResult> OnPostAddToCartAsync(int id, string addToCartKey)
     {
-        // Include الصور هنا برضو عشان المنتج يكون كامل
         var product = await _db.Products
             .Include(p => p.Images.OrderBy(i => i.SortOrder))
             .FirstOrDefaultAsync(p => p.Id == id);
@@ -58,7 +60,6 @@ public class DetailModel : PageModel
         if (Quantity < 1) Quantity = 1;
         if (Quantity > product.StockQuantity) Quantity = product.StockQuantity;
 
-        // الكارت بيأخذ الصورة الرئيسية بس (ImagePath)
         CartSessionHelper.AddOrUpdate(HttpContext.Session, new CartItem
         {
             ProductId = product.Id,
@@ -68,10 +69,8 @@ public class DetailModel : PageModel
             ImagePath = product.ImagePath
         });
 
-        // ── Analytics ─────────────────────────────────────────────────────
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
         var idemKey = Guid.NewGuid().ToString();
-
         await _analytics.TrackEventAsync(new AnalyticsEvent
         {
             IdempotencyKey = idemKey,
