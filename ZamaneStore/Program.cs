@@ -32,6 +32,8 @@ builder.Services.AddScoped<ZamaneStore.Modules.Analytics.Services.IAnalyticsServ
                      ZamaneStore.Modules.Analytics.Services.AnalyticsService>();
 builder.Services.AddScoped<ZamaneStore.Modules.Orders.Services.DealService>();
 builder.Services.AddScoped<ZamaneStore.Modules.Orders.Services.DiscountService>();
+// 
+builder.Services.AddHttpClient<NtfyService>();
 builder.Services.AddHttpClient<ZamaneStore.Services.UmamiService>();
 
 

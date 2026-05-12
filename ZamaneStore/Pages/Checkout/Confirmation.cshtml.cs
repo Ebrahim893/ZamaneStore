@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
+using ZamaneStore.Infrastructure.Services;
 using ZamaneStore.Modules.Analytics.Models;
 using ZamaneStore.Modules.Analytics.Services;
 using ZamaneStore.Modules.Orders.Models;
@@ -13,11 +14,15 @@ public class ConfirmationModel : PageModel
     public string WhatsAppUrl { get; private set; } = "";
     private readonly AppDbContext _db;
     private readonly IAnalyticsService _analytics;
+    private readonly NtfyService _ntfy;
 
-    public ConfirmationModel(AppDbContext db, IAnalyticsService analytics)
+
+    public ConfirmationModel(AppDbContext db, IAnalyticsService analytics, NtfyService ntfy)
     {
         _db = db;
         _analytics = analytics;
+        _ntfy = ntfy;
+
     }
 
     public Modules.Orders.Models.Order Order { get; private set; } = null!;
@@ -62,6 +67,8 @@ public class ConfirmationModel : PageModel
                 OrderValue = order.TotalAmount
             });
         }
+        // ده صح - منتظر الرد
+        _ = Task.Run(() => _ntfy.SendOrderNotificationAsync(order));
 
         return Page();
     }
