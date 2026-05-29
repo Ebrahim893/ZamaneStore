@@ -1,0 +1,61 @@
+﻿@page
+@model ZamaneStore.Pages.Admin.Subscribers.IndexModel
+@{
+    ViewData["Title"] = "Subscribers";
+    Layout = "_AdminLayout";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h5 class="fw-bold mb-0">Email Subscribers</h5>
+        <small class="text-muted">@Model.Subscribers.Count total subscribers</small>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-body p-0">
+        @if (!Model.Subscribers.Any())
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-envelope fs-1 d-block mb-2"></i>
+                No subscribers yet.
+            </div>
+        }
+        else
+        {
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">#</th>
+                        <th>Email</th>
+                        <th>Subscribed At</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int i = 0; i < Model.Subscribers.Count; i++)
+                    {
+                        var sub = Model.Subscribers[i];
+                        <tr>
+                            <td class="ps-4 text-muted small">@sub.Id</td>
+                            <td>@sub.Email</td>
+                            <td class="text-muted small">
+                                @sub.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")
+                            </td>
+                            <td class="text-end pe-3">
+                                <form method="post" asp-page-handler="Delete"
+                                      asp-route-id="@sub.Id"
+                                      onsubmit="return confirm('Remove @sub.Email?')">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

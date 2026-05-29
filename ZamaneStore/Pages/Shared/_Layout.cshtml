@@ -92,9 +92,10 @@
         </div>
     </section>
 
+    <!-- Footer -->
     <footer class="site-footer">
         <p class="footer-copy">© @DateTime.Now.Year Zamané. All rights reserved.</p>
-        <a href="#" class="footer-policy">Terms and Policies</a>
+        <a href="/Policies" class="footer-policy">Terms and Policies</a>
         <div class="footer-socials">
             <a href="#" aria-label="Instagram">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -141,20 +142,7 @@
             });
         });
 
-        /* ── EMAIL SUBSCRIBE ───────────────────────── */
-        var joinForm = document.getElementById('join-form');
-        if (joinForm) {
-            joinForm.addEventListener('submit', function (e) {
-                e.preventDefault();
-                var input    = document.getElementById('join-email');
-                var feedback = document.getElementById('join-feedback');
-                var atSign   = '\u0040';
-                var name     = input.value.split(atSign)[0];
-                feedback.textContent = '\u2713 You\'re on the list, ' + name + '!';
-                input.value = '';
-                setTimeout(function () { feedback.textContent = ''; }, 4000);
-            });
-        }
+               /* ── EMAIL SUBSCRIBE — handled in site.js ── */
     </script>
     <!-- SEARCH OVERLAY -->
     <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true">

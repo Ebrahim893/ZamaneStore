@@ -26,7 +26,7 @@
             font-family: 'Segoe UI', system-ui, sans-serif;
         }
 
-        /* ── Sidebar ─────────────────────────── */
+        /* Sidebar */
         .adm-sidebar {
             position: fixed;
             top: 0;
@@ -104,6 +104,38 @@
                     text-align: center;
                 }
 
+        /* Collapsible section toggles */
+        .nav-section-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: .35rem 1.25rem;
+            cursor: pointer;
+            background: none;
+            border: none;
+            width: 100%;
+            text-align: left;
+        }
+
+            .nav-section-toggle .nav-label {
+                padding: 0;
+                transition: color .15s;
+            }
+
+            .nav-section-toggle:hover .nav-label {
+                color: rgba(255,255,255,.6);
+            }
+
+            .nav-section-toggle .toggle-chevron {
+                font-size: .75rem;
+                color: rgba(255,255,255,.25);
+                transition: transform .22s ease, color .15s;
+            }
+
+            .nav-section-toggle[aria-expanded="true"] .toggle-chevron {
+                transform: rotate(180deg);
+            }
+
         .adm-logout {
             padding: 1rem 1.25rem;
             border-top: 1px solid rgba(255,255,255,.08);
@@ -123,7 +155,7 @@
                     color: #fff;
                 }
 
-        /* ── Main area ───────────────────────── */
+        /* Main area */
         .adm-main {
             margin-left: var(--adm-width);
             min-height: 100vh;
@@ -165,31 +197,11 @@
             padding: 1.75rem;
             flex: 1;
         }
-
-        /* ── Responsive: hide sidebar on mobile ─── 
-        media (max-width: 767px) {
-            .adm-sidebar
-
-        {
-            transform: translateX(-100%);
-            transition: transform .25s;
-        }
-
-        .adm-sidebar.open {
-            transform: translateX(0);
-        }
-
-        .adm-main {
-            margin-left: 0;
-        }
-
-        }
-        */
     </style>
 </head>
 <body>
 
-    <!-- ══ SIDEBAR ══════════════════════════════════════════════════════════ -->
+    <!-- SIDEBAR -->
     <aside class="adm-sidebar">
         <a class="adm-brand" asp-page="/Admin/Dashboard">
             Zamane<span>Store</span>
@@ -197,43 +209,88 @@
         </a>
 
         <nav class="adm-nav">
+
             <div class="nav-label">Overview</div>
             <a class="nav-link" asp-page="/Admin/Dashboard">
                 <i class="bi bi-speedometer2"></i> Dashboard
             </a>
 
-            <div class="nav-label mt-2">Catalog</div>
-            <a class="nav-link" asp-page="/Admin/Products/Index">
-                <i class="bi bi-box-seam"></i> Products
-            </a>
-            <a class="nav-link" asp-page="/Admin/Products/Edit">
-                <i class="bi bi-plus-circle"></i> Add Product
-            </a>
-            <a class="nav-link" asp-page="/Admin/Categories/Index">
-                <i class="bi bi-tags"></i>Categories
-            </a>
+            <!-- Catalog -->
+            <button class="nav-section-toggle mt-2"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#nav-catalog"
+                    aria-expanded="true">
+                <span class="nav-label">Catalog</span>
+                <i class="bi bi-chevron-down toggle-chevron"></i>
+            </button>
+            <div class="collapse" id="nav-catalog">
+                <a class="nav-link" asp-page="/Admin/Products/Index">
+                    <i class="bi bi-box-seam"></i> Products
+                </a>
+                <a class="nav-link" asp-page="/Admin/Products/Edit">
+                    <i class="bi bi-plus-circle"></i> Add Product
+                </a>
+                <a class="nav-link" asp-page="/Admin/Categories/Index">
+                    <i class="bi bi-tags"></i> Categories
+                </a>
+            </div>
 
-            <div class="nav-label mt-2">Sales</div>
-            <a class="nav-link" asp-page="/Admin/Orders/Index">
-                <i class="bi bi-receipt"></i> Orders
-            </a>
-            <a class="nav-link" asp-page="/Admin/Customers/Index">
-                <i class="bi bi-people-fill"></i> Customers
-            </a>
-            <a class="nav-link" asp-page="/Admin/PromoCodes/Index">
-                <i class="bi bi-ticket-perforated"></i> Promo Codes
-            </a>
-            <a class="nav-link" asp-page="/Admin/Deals/Index">
-                <i class="bi bi-gift"></i> Deals
-            </a>
-            <a class="nav-link" asp-page="/Admin/Discounts/Index">
-                <i class="bi bi-percent"></i> Discounts
-            </a>
+            <!-- Sales -->
+            <button class="nav-section-toggle mt-2"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#nav-sales"
+                    aria-expanded="true">
+                <span class="nav-label">Sales</span>
+                <i class="bi bi-chevron-down toggle-chevron"></i>
+            </button>
+            <div class="collapse" id="nav-sales">
+                <a class="nav-link" asp-page="/Admin/Orders/Index">
+                    <i class="bi bi-receipt"></i> Orders
+                </a>
+                <a class="nav-link" asp-page="/Admin/Customers/Index">
+                    <i class="bi bi-people-fill"></i> Customers
+                </a>
+                <a class="nav-link" asp-page="/Admin/PromoCodes/Index">
+                    <i class="bi bi-ticket-perforated"></i> Promo Codes
+                </a>
+                <a class="nav-link" asp-page="/Admin/Deals/Index">
+                    <i class="bi bi-gift"></i> Deals
+                </a>
+                <a class="nav-link" asp-page="/Admin/Discounts/Index">
+                    <i class="bi bi-percent"></i> Discounts
+                </a>
+            </div>
 
-            <div class="nav-label mt-2">Store</div>
-            <a class="nav-link" asp-page="/Index" target="_blank">
-                <i class="bi bi-shop"></i> View Store
-            </a>
+            <!-- Marketing -->
+            <button class="nav-section-toggle mt-2"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#nav-marketing"
+                    aria-expanded="true">
+                <span class="nav-label">Marketing</span>
+                <i class="bi bi-chevron-down toggle-chevron"></i>
+            </button>
+
+            <div class="collapse" id="nav-marketing">
+                <a class="nav-link" asp-page="/Admin/Subscribers/Index">
+                    <i class="bi bi-envelope-heart"></i> Subscribers
+                </a>
+            </div>
+
+
+            <!-- Store -->
+            <button class="nav-section-toggle mt-2"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#nav-store"
+                    aria-expanded="true">
+                <span class="nav-label">Store</span>
+                <i class="bi bi-chevron-down toggle-chevron"></i>
+            </button>
+            <div class="collapse show" id="nav-store">
+                <a class="nav-link" asp-page="/Index" target="_blank">
+                    <i class="bi bi-shop"></i> View Store
+                </a>
+            </div>
+
         </nav>
 
         <div class="adm-logout">
@@ -243,7 +300,7 @@
         </div>
     </aside>
 
-    <!-- ══ MAIN ═════════════════════════════════════════════════════════════ -->
+    <!-- MAIN -->
     <div class="adm-main">
         <header class="adm-topbar">
             <h1 class="page-title">@ViewData["Title"]</h1>

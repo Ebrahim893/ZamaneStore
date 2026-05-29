@@ -3,6 +3,7 @@ E:\Dev Projects\ZamaneStore\ZamaneStore\Infrastructure\Cart
 E:\Dev Projects\ZamaneStore\ZamaneStore\Infrastructure\Services
 E:\Dev Projects\ZamaneStore\ZamaneStore\Infrastructure\Cart\CartSessionHelper.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Infrastructure\Services\ImageService.cs
+E:\Dev Projects\ZamaneStore\ZamaneStore\Infrastructure\Services\NtfyService.cs
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Analytics
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Catalog
 E:\Dev Projects\ZamaneStore\ZamaneStore\Modules\Orders

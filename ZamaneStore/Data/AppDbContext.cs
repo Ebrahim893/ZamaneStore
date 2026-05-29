@@ -3,6 +3,8 @@ using ZamaneStore.Modules.Analytics.Models;
 using ZamaneStore.Modules.Catalog.Models;
 using ZamaneStore.Modules.Orders.Models;
 using ZamaneStore.Modules.Shipping.Models;
+using ZamaneStore.Modules.Subscribers.Models;
+using ZamaneStore.Modules.Settings.Models;
 
 namespace ZamaneStore.Data;
 
@@ -29,6 +31,11 @@ public class AppDbContext : DbContext
 
     // ── Shipping ──────────────────────────────────────────────────────────
     public DbSet<ShippingRate> ShippingRates => Set<ShippingRate>();
+    // ── Subscribers ───────────────────────────────────────────────────────
+    public DbSet<Subscriber> Subscribers => Set<Subscriber>();
+
+    // ── Settings ───────────────────────────────────────────────────────
+    public DbSet<StoreSetting> StoreSettings => Set<StoreSetting>();
 
     // ── Analytics ─────────────────────────────────────────────────────────
     public DbSet<AnalyticsSession> AnalyticsSessions => Set<AnalyticsSession>();
@@ -141,6 +148,22 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ShippingRate>(e =>
         {
             e.HasIndex(s => s.Governorate).IsUnique();
+        });
+        // ── Subscriber ────────────────────────────────────────────────────────
+        modelBuilder.Entity<Subscriber>(e =>
+        {
+            e.HasIndex(s => s.Email).IsUnique();
+        });
+        // ── Settings ────────────────────────────────────────────────────────
+        modelBuilder.Entity<StoreSetting>(e =>
+        {
+            e.HasIndex(s => s.Key).IsUnique();
+            e.HasData(
+                new StoreSetting { Id = 1, Key = "PrivacyPolicy", Value = DefaultSettings.PrivacyPolicy },
+                new StoreSetting { Id = 2, Key = "ReturnPolicy", Value = DefaultSettings.ReturnPolicy },
+                new StoreSetting { Id = 3, Key = "ShippingPolicy", Value = DefaultSettings.ShippingPolicy },
+                new StoreSetting { Id = 4, Key = "ContactInfo", Value = DefaultSettings.ContactInfo }
+            );
         });
 
         // ── AnalyticsSession ──────────────────────────────────────────────

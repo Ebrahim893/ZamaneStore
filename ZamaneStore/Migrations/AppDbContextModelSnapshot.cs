@@ -699,6 +699,63 @@ namespace ZamaneStore.Migrations
                     b.ToTable("PromoCodes");
                 });
 
+            modelBuilder.Entity("ZamaneStore.Modules.Settings.Models.StoreSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("StoreSettings");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Key = "PrivacyPolicy",
+                            UpdatedAt = new DateTime(2026, 5, 29, 13, 18, 27, 284, DateTimeKind.Utc).AddTicks(5799),
+                            Value = "We collect your name, email, shipping address, and phone number to process your orders and improve your experience. Your data is never sold or shared with third parties. We use it to fulfill orders, send updates, and enhance our services."
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Key = "ReturnPolicy",
+                            UpdatedAt = new DateTime(2026, 5, 29, 13, 18, 27, 284, DateTimeKind.Utc).AddTicks(5804),
+                            Value = "You may exchange your watch within 2–5 days of delivery. Items must be unworn, with all tags attached and in original packaging. Customized or special-order watches are not eligible for exchange. Return shipping costs are the customer's responsibility."
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Key = "ShippingPolicy",
+                            UpdatedAt = new DateTime(2026, 5, 29, 13, 18, 27, 284, DateTimeKind.Utc).AddTicks(5806),
+                            Value = "We currently ship to Cairo only. Estimated delivery time is 10–15 business days. A flat shipping fee of EGP 80 applies to all orders."
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Key = "ContactInfo",
+                            UpdatedAt = new DateTime(2026, 5, 29, 13, 18, 27, 284, DateTimeKind.Utc).AddTicks(5807),
+                            Value = "Email: Zamane.eg25@gmail.com\\nWe aim to respond within 48 hours."
+                        });
+                });
+
             modelBuilder.Entity("ZamaneStore.Modules.Shipping.Models.ShippingRate", b =>
                 {
                     b.Property<int>("Id")
@@ -915,6 +972,29 @@ namespace ZamaneStore.Migrations
                             Governorate = "Suez",
                             Rate = 55m
                         });
+                });
+
+            modelBuilder.Entity("ZamaneStore.Modules.Subscribers.Models.Subscriber", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("Subscribers");
                 });
 
             modelBuilder.Entity("ZamaneStore.Modules.Analytics.Models.AnalyticsEvent", b =>

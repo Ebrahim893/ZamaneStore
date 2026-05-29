@@ -123,15 +123,43 @@ if (grid && bsPrev && bsNext) {
 }
 
 /* ─── EMAIL SUBSCRIBE ───────────────────── */
-function handleSubscribe(e) {
-    e.preventDefault();
-    const input = e.target.querySelector('.join-input');
-    const feedback = document.getElementById('join-feedback');
-    feedback.textContent = `✓ You're on the list, ${input.value.split('@')[0]}!`;
-    input.value = '';
-    setTimeout(() => { feedback.textContent = ''; }, 4000);
+const joinForm = document.getElementById('join-form');
+if (joinForm) {
+    joinForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const input = document.getElementById('join-email');
+        const feedback = document.getElementById('join-feedback');
+        const email = input.value.trim();
+
+        fetch('/Subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email })
+        })
+            .then(function (r) {
+                if (r.ok) {
+                    const name = email.split('\u0040')[0];
+                    feedback.style.color = '';
+                    feedback.textContent = '\u2713 You\'re on the list, ' + name + '!';
+                    input.value = '';
+                } else if (r.status === 409) {
+                    feedback.style.color = '#1a1510';
+                    feedback.textContent = 'You\'re already subscribed!';
+                } else {
+                    feedback.style.color = '#1a1510';
+                    feedback.textContent = 'Something went wrong. Please try again.';
+                }
+                setTimeout(function () {
+                    feedback.textContent = '';
+                    feedback.style.color = '';
+                }, 4000);
+            })
+            .catch(function () {
+                feedback.style.color = '#1a1510';
+                feedback.textContent = 'Something went wrong. Please try again.';
+            });
+    });
 }
-window.handleSubscribe = handleSubscribe;
 
 /* ─── GSAP SCROLL ANIMATIONS ──────────────
    Wrapped in DOMContentLoaded to guarantee
