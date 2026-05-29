@@ -27,37 +27,31 @@ public class ConfirmationModel : PageModel
 
     public Modules.Orders.Models.Order Order { get; private set; } = null!;
 
-    public async Task<IActionResult> OnGetAsync(int orderId)
+    public async Task<IActionResult> OnGetAsync(Guid token)
     {
         var order = await _db.Orders
-     .AsNoTracking()
-     .Include(o => o.Customer)
-     .Include(o => o.PromoCode)    
-     .Include(o => o.Items)
-         .ThenInclude(i => i.Product)
-     .FirstOrDefaultAsync(o => o.Id == orderId);
+            .AsNoTracking()
+            .Include(o => o.Customer)
+            .Include(o => o.PromoCode)
+            .Include(o => o.Items)
+                .ThenInclude(i => i.Product)
+            .FirstOrDefaultAsync(o => o.ConfirmationToken == token);
 
         if (order is null) return NotFound();
         Order = order;
-        var phoneNumber = "201278073897"; // رقمك
-        var message = $"Hi! My order #{order.Id} has been placed. I'd like to track it.";
 
-        // استخدام WebUtility.UrlEncode عشان يخلي الرسالة مفهومة للمتصفح
+        var phoneNumber = "201278073897";
+        var message = $"Hi! My order #{order.Id} has been placed. I'd like to track it.";
         WhatsAppUrl = $"https://wa.me/{phoneNumber}?text={System.Net.WebUtility.UrlEncode(message)}";
 
-        // ── Track CheckoutCompleted — ONCE PER ORDER ───────────────────────
-        // TempData persists for exactly one redirect, so the key only
-        // exists when the user arrives from the checkout POST redirect.
-        // If they bookmark or refresh this URL later, TempData is empty
-        // and we skip the event — zero duplicate completions.
-        var checkoutKey = TempData["CheckoutKey_" + orderId] as string;
+        // غير المفتاح عشان يتطابق
+        var checkoutKey = TempData["CheckoutKey_" + token] as string;
         if (!string.IsNullOrEmpty(checkoutKey))
         {
             var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
-
             await _analytics.TrackEventAsync(new AnalyticsEvent
             {
-                IdempotencyKey = checkoutKey,   // set by Checkout/Index POST
+                IdempotencyKey = checkoutKey,
                 SessionId = sessionId,
                 EventType = AnalyticsEventType.CheckoutCompleted,
                 Path = "/Checkout/Confirmation",
@@ -67,9 +61,8 @@ public class ConfirmationModel : PageModel
                 OrderValue = order.TotalAmount
             });
         }
-        // ده صح - منتظر الرد
-        _ = Task.Run(() => _ntfy.SendOrderNotificationAsync(order));
 
+        _ = Task.Run(() => _ntfy.SendOrderNotificationAsync(order));
         return Page();
     }
 }

@@ -233,9 +233,13 @@ public class IndexModel : PageModel
         await _db.SaveChangesAsync();
 
         CartSessionHelper.ClearCart(HttpContext.Session);
-        TempData["CheckoutKey_" + order.Id] = Guid.NewGuid().ToString();
 
-        return RedirectToPage("/Checkout/Confirmation", new { orderId = order.Id });
+        var checkoutKey = Guid.NewGuid().ToString();
+        TempData["CheckoutKey_" + order.ConfirmationToken] = checkoutKey;
+
+        return RedirectToPage("/Checkout/Confirmation", routeValues: new { token = order.ConfirmationToken });
+
+
     }
 }
 

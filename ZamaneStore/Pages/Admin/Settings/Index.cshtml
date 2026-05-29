@@ -1,0 +1,230 @@
+﻿@page
+@model ZamaneStore.Pages.Admin.Settings.IndexModel
+@{
+    ViewData["Title"] = "Store Settings";
+    Layout = "_AdminLayout";
+}
+
+<style>
+    .settings-card {
+        background: #fff;
+        border-radius: 12px;
+        border: 1px solid #e9ecef;
+        overflow: hidden;
+        margin-bottom: 1.5rem;
+    }
+
+    .settings-card-header {
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid #e9ecef;
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+        background: #f8f9fa;
+    }
+
+        .settings-card-header i {
+            font-size: 1.1rem;
+            color: var(--adm-accent);
+        }
+
+        .settings-card-header h5 {
+            margin: 0;
+            font-size: .9rem;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+
+        .settings-card-header small {
+            margin-left: auto;
+            font-size: .72rem;
+            color: #6c757d;
+        }
+
+    .settings-card-body {
+        padding: 1.5rem;
+    }
+
+    .settings-textarea {
+        width: 100%;
+        min-height: 140px;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: .85rem 1rem;
+        font-size: .82rem;
+        line-height: 1.7;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        color: #1a1a2e;
+        resize: vertical;
+        transition: border-color .2s;
+        background: #fdfdfd;
+    }
+
+        .settings-textarea:focus {
+            outline: none;
+            border-color: var(--adm-accent);
+            background: #fff;
+        }
+
+    .settings-hint {
+        font-size: .7rem;
+        color: #6c757d;
+        margin-top: .5rem;
+        letter-spacing: .02em;
+    }
+
+    .save-bar {
+        position: sticky;
+        bottom: 0;
+        background: #fff;
+        border-top: 1px solid #e9ecef;
+        padding: 1rem 0;
+        margin-top: 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        z-index: 10;
+    }
+
+    .btn-save {
+        background: var(--adm-accent);
+        color: #fff;
+        border: none;
+        padding: .6rem 1.75rem;
+        border-radius: 8px;
+        font-size: .85rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        transition: opacity .2s;
+    }
+
+        .btn-save:hover {
+            opacity: .88;
+        }
+
+    .btn-preview {
+        font-size: .78rem;
+        color: #6c757d;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: .35rem;
+        transition: color .2s;
+    }
+
+        .btn-preview:hover {
+            color: var(--adm-accent);
+        }
+
+    .alert-success-custom {
+        background: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+        border-radius: 8px;
+        padding: .75rem 1.25rem;
+        font-size: .82rem;
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        margin-bottom: 1.5rem;
+    }
+</style>
+
+@if (Model.Saved)
+{
+    <div class="alert-success-custom">
+        <i class="bi bi-check-circle-fill"></i>
+        Settings saved successfully.
+    </div>
+}
+
+<form method="post">
+    @Html.AntiForgeryToken()
+
+    <!-- Privacy Policy -->
+    <div class="settings-card">
+        <div class="settings-card-header">
+            <i class="bi bi-shield-lock"></i>
+            <h5>Privacy Policy</h5>
+            <small>Shown on /Policies#privacy</small>
+        </div>
+        <div class="settings-card-body">
+            <textarea name="PrivacyPolicy"
+                      class="settings-textarea"
+                      placeholder="Enter your privacy policy text…">@Model.PrivacyPolicy</textarea>
+            <p class="settings-hint">
+                <i class="bi bi-info-circle me-1"></i>
+                What data you collect and how you use it.
+            </p>
+        </div>
+    </div>
+
+    <!-- Returns & Exchanges -->
+    <div class="settings-card">
+        <div class="settings-card-header">
+            <i class="bi bi-arrow-repeat"></i>
+            <h5>Returns &amp; Exchanges Policy</h5>
+            <small>Shown on /Policies#returns</small>
+        </div>
+        <div class="settings-card-body">
+            <textarea name="ReturnPolicy"
+                      class="settings-textarea"
+                      placeholder="Enter your return policy text…">@Model.ReturnPolicy</textarea>
+            <p class="settings-hint">
+                <i class="bi bi-info-circle me-1"></i>
+                Timeframe, conditions, and who pays return shipping.
+            </p>
+        </div>
+    </div>
+
+    <!-- Shipping -->
+    <div class="settings-card">
+        <div class="settings-card-header">
+            <i class="bi bi-truck"></i>
+            <h5>Shipping Policy</h5>
+            <small>Shown on /Policies#shipping</small>
+        </div>
+        <div class="settings-card-body">
+            <textarea name="ShippingPolicy"
+                      class="settings-textarea"
+                      placeholder="Enter your shipping policy text…">@Model.ShippingPolicy</textarea>
+            <p class="settings-hint">
+                <i class="bi bi-info-circle me-1"></i>
+                Locations, delivery times, and fees.
+            </p>
+        </div>
+    </div>
+
+    <!-- Contact -->
+    <div class="settings-card">
+        <div class="settings-card-header">
+            <i class="bi bi-envelope"></i>
+            <h5>Contact Information</h5>
+            <small>Shown on /Policies#contact</small>
+        </div>
+        <div class="settings-card-body">
+            <textarea name="ContactInfo"
+                      class="settings-textarea"
+                      style="min-height:100px"
+                      placeholder="Enter your contact details…">@Model.ContactInfo</textarea>
+            <p class="settings-hint">
+                <i class="bi bi-info-circle me-1"></i>
+                Email, phone, and response time.
+            </p>
+        </div>
+    </div>
+
+    <!-- Save Bar -->
+    <div class="save-bar">
+        <a href="/Policies" target="_blank" class="btn-preview">
+            <i class="bi bi-eye"></i> Preview Policies Page
+        </a>
+        <button type="submit" class="btn-save">
+            <i class="bi bi-floppy"></i> Save Changes
+        </button>
+    </div>
+
+</form>
