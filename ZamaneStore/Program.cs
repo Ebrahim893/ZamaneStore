@@ -95,10 +95,32 @@ using (var scope = app.Services.CreateScope())
 // ════════════════════════════════════════════════════════════════════════════
 // MIDDLEWARE PIPELINE
 // ════════════════════════════════════════════════════════════════════════════
-app.UseDeveloperExceptionPage();
+if (app.Environment.IsDevelopment())
+{
+    app.UseDeveloperExceptionPage();
+}
+else
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+}  // ← الـ } دي مكانها هنا
 
 app.UseResponseCompression();
 app.UseHttpsRedirection();
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+    context.Response.Headers["Content-Security-Policy"] =
+        "default-src 'self'; " +
+        "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com; " +
+        "style-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; " +
+        "font-src 'self' fonts.gstatic.com cdn.jsdelivr.net cdnjs.cloudflare.com; " +
+        "img-src 'self' data: zamane25.myshopify.com;";
+    await next();
+});
 
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -112,7 +134,6 @@ app.UseRouting();
 app.UseSession();
 var accessor = app.Services.GetRequiredService<IHttpContextAccessor>();
 CartSessionHelper.Initialize(accessor);
-
 
 app.UseAuthentication();
 app.UseAuthorization();
