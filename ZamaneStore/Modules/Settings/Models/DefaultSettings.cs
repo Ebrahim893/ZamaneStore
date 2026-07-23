@@ -9,4 +9,6 @@ public static class DefaultSettings
     public const string ShippingPolicy = @"We currently ship to Cairo only. Estimated delivery time is 10–15 business days. A flat shipping fee of EGP 80 applies to all orders.";
 
     public const string ContactInfo = @"Email: Zamane.eg25@gmail.com We aim to respond within 48 hours.";
+
+    public const string MarqueeText = "Time doesn't own you. You own it.";
 }

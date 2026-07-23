@@ -118,7 +118,8 @@ app.Use(async (context, next) =>
         "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com; " +
         "style-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; " +
         "font-src 'self' fonts.gstatic.com cdn.jsdelivr.net cdnjs.cloudflare.com; " +
-        "img-src 'self' data: zamane25.myshopify.com;";
+        "img-src 'self' data: zamane25.myshopify.com;" +
+        "connect-src 'self' https://zamane-demo-analytics.vercel.app;";
     await next();
 });
 

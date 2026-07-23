@@ -184,11 +184,11 @@ public class DashboardModel : PageModel
 
         // Order counts per product
         var orderCounts = await _db.OrderItems
-            .AsNoTracking()
-            .Where(oi => oi.Order.CreatedAt >= since && ValidSalesStatuses.Contains(oi.Order.Status))
-            .GroupBy(oi => oi.Product.Name)
-            .Select(g => new { ProductName = g.Key, TotalOrders = g.Select(oi => oi.OrderId).Distinct().Count() })
-            .ToDictionaryAsync(x => x.ProductName, x => x.TotalOrders);
+         .AsNoTracking()
+         .Where(oi => oi.Order.CreatedAt >= since && oi.Order.Status != OrderStatus.Cancelled)
+         .GroupBy(oi => oi.Product.Name)
+         .Select(g => new { ProductName = g.Key, TotalOrders = g.Select(oi => oi.OrderId).Distinct().Count() })
+         .ToDictionaryAsync(x => x.ProductName, x => x.TotalOrders);
 
         CartAbandonment = events
             .GroupBy(e => e.ProductName)

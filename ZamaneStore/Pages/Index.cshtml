@@ -25,12 +25,10 @@
 <!-- ══ MARQUEE ══════════════════════════════════════════════════════════ -->
 <div class="marquee-wrap">
     <div class="marquee-track">
-        <span>Time doesn't own you. You own it.</span>
-        <span>Time doesn't own you. You own it.</span>
-        <span>Time doesn't own you. You own it.</span>
-        <span>Time doesn't own you. You own it.</span>
-        <span>Time doesn't own you. You own it.</span>
-        <span>Time doesn't own you. You own it.</span>
+        @for (int i = 0; i < 6; i++)
+        {
+            <span>@Model.MarqueeText</span>
+        }
     </div>
 </div>
 

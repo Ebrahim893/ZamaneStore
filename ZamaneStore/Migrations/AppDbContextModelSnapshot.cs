@@ -733,29 +733,36 @@ namespace ZamaneStore.Migrations
                         {
                             Id = 1,
                             Key = "PrivacyPolicy",
-                            UpdatedAt = new DateTime(2026, 5, 29, 13, 45, 21, 33, DateTimeKind.Utc).AddTicks(7370),
+                            UpdatedAt = new DateTime(2026, 6, 3, 20, 19, 47, 784, DateTimeKind.Utc).AddTicks(8370),
                             Value = "We collect your name, email, shipping address, and phone number to process your orders and improve your experience. Your data is never sold or shared with third parties. We use it to fulfill orders, send updates, and enhance our services."
                         },
                         new
                         {
                             Id = 2,
                             Key = "ReturnPolicy",
-                            UpdatedAt = new DateTime(2026, 5, 29, 13, 45, 21, 33, DateTimeKind.Utc).AddTicks(7374),
+                            UpdatedAt = new DateTime(2026, 6, 3, 20, 19, 47, 784, DateTimeKind.Utc).AddTicks(8373),
                             Value = "You may exchange your watch within 2–5 days of delivery. Items must be unworn, with all tags attached and in original packaging. Customized or special-order watches are not eligible for exchange. Return shipping costs are the customer's responsibility."
                         },
                         new
                         {
                             Id = 3,
                             Key = "ShippingPolicy",
-                            UpdatedAt = new DateTime(2026, 5, 29, 13, 45, 21, 33, DateTimeKind.Utc).AddTicks(7375),
+                            UpdatedAt = new DateTime(2026, 6, 3, 20, 19, 47, 784, DateTimeKind.Utc).AddTicks(8374),
                             Value = "We currently ship to Cairo only. Estimated delivery time is 10–15 business days. A flat shipping fee of EGP 80 applies to all orders."
                         },
                         new
                         {
                             Id = 4,
                             Key = "ContactInfo",
-                            UpdatedAt = new DateTime(2026, 5, 29, 13, 45, 21, 33, DateTimeKind.Utc).AddTicks(7376),
+                            UpdatedAt = new DateTime(2026, 6, 3, 20, 19, 47, 784, DateTimeKind.Utc).AddTicks(8375),
                             Value = "Email: Zamane.eg25@gmail.com We aim to respond within 48 hours."
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Key = "MarqueeText",
+                            UpdatedAt = new DateTime(2026, 6, 3, 20, 19, 47, 784, DateTimeKind.Utc).AddTicks(8376),
+                            Value = "Time doesn't own you. You own it."
                         });
                 });
 

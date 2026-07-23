@@ -52,7 +52,6 @@ public class IndexModel : PageModel
         SubTotal = CartItems.Sum(c => c.LineTotal);
         DealResult = await _deals.CalculateAsync(CartItems, SubTotal);
 
-        // ← أضف
         var productIds = CartItems.Select(c => c.ProductId).ToList();
         var discountMap = await _discounts.GetActiveDiscountsAsync(productIds);
         ProductDiscountTotal = CartItems.Sum(item =>
@@ -62,22 +61,33 @@ public class IndexModel : PageModel
 
         TotalAmount = SubTotal - DealResult.DiscountAmount;
 
+        // ── Tracking: استخدم المفتاح اللي اتولّد في الـ Cart ──
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
         foreach (var item in CartItems)
         {
-            await _analytics.TrackEventAsync(new AnalyticsEvent
+            var key = $"CheckoutStarted_{item.ProductId}";
+            var idemKey = HttpContext.Session.GetString(key);
+
+            if (!string.IsNullOrEmpty(idemKey))
             {
-                IdempotencyKey = Guid.NewGuid().ToString(),
-                SessionId = sessionId,
-                EventType = AnalyticsEventType.CheckoutStarted,
-                Path = "/Checkout/Index",
-                PageName = "Checkout",
-                Timestamp = DateTime.UtcNow,
-                ProductId = item.ProductId,
-                ProductName = item.Name,
-                Quantity = item.Quantity
-            });
+                await _analytics.TrackEventAsync(new AnalyticsEvent
+                {
+                    IdempotencyKey = idemKey,
+                    SessionId = sessionId,
+                    EventType = AnalyticsEventType.CheckoutStarted,
+                    Path = "/Checkout/Index",
+                    PageName = "Checkout",
+                    Timestamp = DateTime.UtcNow,
+                    ProductId = item.ProductId,
+                    ProductName = item.Name,
+                    Quantity = item.Quantity
+                });
+
+                // امسح المفتاح بعد ما تسجّله
+                HttpContext.Session.Remove(key);
+            }
         }
+
         return Page();
     }
 

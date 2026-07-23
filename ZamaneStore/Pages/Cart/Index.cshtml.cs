@@ -87,7 +87,16 @@ public class IndexModel : PageModel
         CartSessionHelper.ClearCart(HttpContext.Session);
         return RedirectToPage();
     }
-
+    public IActionResult OnPostProceedToCheckout()
+    {
+        var cart = CartSessionHelper.GetCart(HttpContext.Session);
+        foreach (var item in cart)
+        {
+            var key = $"CheckoutStarted_{item.ProductId}";
+            HttpContext.Session.SetString(key, Guid.NewGuid().ToString());
+        }
+        return RedirectToPage("/Checkout/Index");
+    }
     private async Task LoadCartAsync()
     {
         CartItems = CartSessionHelper.GetCart(HttpContext.Session);

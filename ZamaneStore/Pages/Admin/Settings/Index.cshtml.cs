@@ -15,6 +15,8 @@ public class IndexModel : PageModel
     public string ReturnPolicy { get; private set; } = string.Empty;
     public string ShippingPolicy { get; private set; } = string.Empty;
     public string ContactInfo { get; private set; } = string.Empty;
+    public string MarqueeText { get; private set; } = string.Empty;
+
     public bool Saved { get; private set; }
 
     public async Task OnGetAsync()
@@ -24,13 +26,15 @@ public class IndexModel : PageModel
         ReturnPolicy = settings.FirstOrDefault(s => s.Key == "ReturnPolicy")?.Value ?? string.Empty;
         ShippingPolicy = settings.FirstOrDefault(s => s.Key == "ShippingPolicy")?.Value ?? string.Empty;
         ContactInfo = settings.FirstOrDefault(s => s.Key == "ContactInfo")?.Value ?? string.Empty;
+        MarqueeText = settings.FirstOrDefault(s => s.Key == "MarqueeText")?.Value ?? string.Empty;
     }
 
     public async Task<IActionResult> OnPostAsync(
         string PrivacyPolicy,
         string ReturnPolicy,
         string ShippingPolicy,
-        string ContactInfo)
+        string ContactInfo,
+        string MarqueeText)
     {
         var settings = await _db.StoreSettings.ToListAsync();
 
@@ -38,6 +42,8 @@ public class IndexModel : PageModel
         await UpsertAsync(settings, "ReturnPolicy", ReturnPolicy);
         await UpsertAsync(settings, "ShippingPolicy", ShippingPolicy);
         await UpsertAsync(settings, "ContactInfo", ContactInfo);
+        await UpsertAsync(settings, "MarqueeText", MarqueeText);
+
 
         await _db.SaveChangesAsync();
 
@@ -45,6 +51,8 @@ public class IndexModel : PageModel
         this.ReturnPolicy = ReturnPolicy;
         this.ShippingPolicy = ShippingPolicy;
         this.ContactInfo = ContactInfo;
+        this.MarqueeText = MarqueeText;
+
         Saved = true;
 
         return Page();

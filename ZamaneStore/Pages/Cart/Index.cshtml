@@ -177,7 +177,10 @@
                     <span>EGP @Model.SubTotalAfterDiscount.ToString("N2")</span>
                 </div>
 
-                <a asp-page="/Checkout/Index" class="checkout-cta">Proceed to Checkout</a>
+                <form method="post" asp-page-handler="ProceedToCheckout">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="checkout-cta">Proceed to Checkout</button>
+                </form>
 
                
                 <div class="trust-badges">

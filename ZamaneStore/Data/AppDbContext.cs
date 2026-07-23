@@ -162,7 +162,8 @@ public class AppDbContext : DbContext
                 new StoreSetting { Id = 1, Key = "PrivacyPolicy", Value = DefaultSettings.PrivacyPolicy },
                 new StoreSetting { Id = 2, Key = "ReturnPolicy", Value = DefaultSettings.ReturnPolicy },
                 new StoreSetting { Id = 3, Key = "ShippingPolicy", Value = DefaultSettings.ShippingPolicy },
-                new StoreSetting { Id = 4, Key = "ContactInfo", Value = DefaultSettings.ContactInfo }
+                new StoreSetting { Id = 4, Key = "ContactInfo", Value = DefaultSettings.ContactInfo },
+                new StoreSetting { Id = 5, Key = "MarqueeText", Value = DefaultSettings.MarqueeText }
             );
         });
 

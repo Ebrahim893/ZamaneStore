@@ -131,6 +131,49 @@
         gap: .5rem;
         margin-bottom: 1.5rem;
     }
+
+    /* ── Tabs ── */
+    .settings-tabs {
+        display: flex;
+        gap: .35rem;
+        margin-bottom: 1.75rem;
+        border-bottom: 2px solid #e9ecef;
+        padding-bottom: 0;
+    }
+
+    .settings-tab-btn {
+        background: none;
+        border: none;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -2px;
+        padding: .55rem 1.1rem;
+        font-size: .82rem;
+        font-weight: 600;
+        color: #6c757d;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        transition: color .15s, border-color .15s;
+        border-radius: 0;
+    }
+
+        .settings-tab-btn:hover {
+            color: #1a1a2e;
+        }
+
+        .settings-tab-btn.active {
+            color: var(--adm-accent);
+            border-bottom-color: var(--adm-accent);
+        }
+
+    .settings-tab-pane {
+        display: none;
+    }
+
+        .settings-tab-pane.active {
+            display: block;
+        }
 </style>
 
 @if (Model.Saved)
@@ -144,77 +187,118 @@
 <form method="post">
     @Html.AntiForgeryToken()
 
-    <!-- Privacy Policy -->
-    <div class="settings-card">
-        <div class="settings-card-header">
-            <i class="bi bi-shield-lock"></i>
-            <h5>Privacy Policy</h5>
-            <small>Shown on /Policies#privacy</small>
-        </div>
-        <div class="settings-card-body">
-            <textarea name="PrivacyPolicy"
-                      class="settings-textarea"
-                      placeholder="Enter your privacy policy text…">@Model.PrivacyPolicy</textarea>
-            <p class="settings-hint">
-                <i class="bi bi-info-circle me-1"></i>
-                What data you collect and how you use it.
-            </p>
-        </div>
+    <!-- Tab Buttons -->
+    <div class="settings-tabs">
+        <button type="button" class="settings-tab-btn active" data-tab="content">
+            <i class="bi bi-layout-text-window"></i> Content
+        </button>
+        <button type="button" class="settings-tab-btn" data-tab="policies">
+            <i class="bi bi-file-earmark-text"></i> Policies
+        </button>
     </div>
 
-    <!-- Returns & Exchanges -->
-    <div class="settings-card">
-        <div class="settings-card-header">
-            <i class="bi bi-arrow-repeat"></i>
-            <h5>Returns &amp; Exchanges Policy</h5>
-            <small>Shown on /Policies#returns</small>
+    <!-- ══ Tab: Content ══ -->
+    <div class="settings-tab-pane active" id="tab-content">
+
+        <!-- Marquee -->
+        <div class="settings-card">
+            <div class="settings-card-header">
+                <i class="bi bi-megaphone"></i>
+                <h5>Marquee Text</h5>
+                <small>Scrolling banner on Home page</small>
+            </div>
+            <div class="settings-card-body">
+                <input type="text"
+                       name="MarqueeText"
+                       class="form-control"
+                       style="font-size:.85rem; padding:.75rem 1rem;"
+                       value="@Model.MarqueeText"
+                       placeholder="Enter marquee text…" />
+                <p class="settings-hint">
+                    <i class="bi bi-info-circle me-1"></i>
+                    This text scrolls across the top of the home page.
+                </p>
+            </div>
         </div>
-        <div class="settings-card-body">
-            <textarea name="ReturnPolicy"
-                      class="settings-textarea"
-                      placeholder="Enter your return policy text…">@Model.ReturnPolicy</textarea>
-            <p class="settings-hint">
-                <i class="bi bi-info-circle me-1"></i>
-                Timeframe, conditions, and who pays return shipping.
-            </p>
-        </div>
+
     </div>
 
-    <!-- Shipping -->
-    <div class="settings-card">
-        <div class="settings-card-header">
-            <i class="bi bi-truck"></i>
-            <h5>Shipping Policy</h5>
-            <small>Shown on /Policies#shipping</small>
-        </div>
-        <div class="settings-card-body">
-            <textarea name="ShippingPolicy"
-                      class="settings-textarea"
-                      placeholder="Enter your shipping policy text…">@Model.ShippingPolicy</textarea>
-            <p class="settings-hint">
-                <i class="bi bi-info-circle me-1"></i>
-                Locations, delivery times, and fees.
-            </p>
-        </div>
-    </div>
+    <!-- ══ Tab: Policies ══ -->
+    <div class="settings-tab-pane" id="tab-policies">
 
-    <!-- Contact -->
-    <div class="settings-card">
-        <div class="settings-card-header">
-            <i class="bi bi-envelope"></i>
-            <h5>Contact Information</h5>
-            <small>Shown on /Policies#contact</small>
+        <!-- Privacy Policy -->
+        <div class="settings-card">
+            <div class="settings-card-header">
+                <i class="bi bi-shield-lock"></i>
+                <h5>Privacy Policy</h5>
+                <small>Shown on /Policies#privacy</small>
+            </div>
+            <div class="settings-card-body">
+                <textarea name="PrivacyPolicy"
+                          class="settings-textarea"
+                          placeholder="Enter your privacy policy text…">@Model.PrivacyPolicy</textarea>
+                <p class="settings-hint">
+                    <i class="bi bi-info-circle me-1"></i>
+                    What data you collect and how you use it.
+                </p>
+            </div>
         </div>
-        <div class="settings-card-body">
-            <textarea name="ContactInfo"
-                      class="settings-textarea"
-                      style="min-height:100px"
-                      placeholder="Enter your contact details…">@Model.ContactInfo</textarea>
-            <p class="settings-hint">
-                <i class="bi bi-info-circle me-1"></i>
-                Email, phone, and response time.
-            </p>
+
+        <!-- Returns & Exchanges -->
+        <div class="settings-card">
+            <div class="settings-card-header">
+                <i class="bi bi-arrow-repeat"></i>
+                <h5>Returns &amp; Exchanges Policy</h5>
+                <small>Shown on /Policies#returns</small>
+            </div>
+            <div class="settings-card-body">
+                <textarea name="ReturnPolicy"
+                          class="settings-textarea"
+                          placeholder="Enter your return policy text…">@Model.ReturnPolicy</textarea>
+                <p class="settings-hint">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Timeframe, conditions, and who pays return shipping.
+                </p>
+            </div>
         </div>
+
+        <!-- Shipping Policy -->
+        <div class="settings-card">
+            <div class="settings-card-header">
+                <i class="bi bi-truck"></i>
+                <h5>Shipping Policy</h5>
+                <small>Shown on /Policies#shipping</small>
+            </div>
+            <div class="settings-card-body">
+                <textarea name="ShippingPolicy"
+                          class="settings-textarea"
+                          placeholder="Enter your shipping policy text…">@Model.ShippingPolicy</textarea>
+                <p class="settings-hint">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Locations, delivery times, and fees.
+                </p>
+            </div>
+        </div>
+
+        <!-- Contact -->
+        <div class="settings-card">
+            <div class="settings-card-header">
+                <i class="bi bi-envelope"></i>
+                <h5>Contact Information</h5>
+                <small>Shown on /Policies#contact</small>
+            </div>
+            <div class="settings-card-body">
+                <textarea name="ContactInfo"
+                          class="settings-textarea"
+                          style="min-height:100px"
+                          placeholder="Enter your contact details…">@Model.ContactInfo</textarea>
+                <p class="settings-hint">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Email, phone, and response time.
+                </p>
+            </div>
+        </div>
+
     </div>
 
     <!-- Save Bar -->
@@ -228,3 +312,44 @@
     </div>
 
 </form>
+
+@section Scripts {
+    <script>
+        // ── Tab switching
+        const tabBtns  = document.querySelectorAll('.settings-tab-btn');
+        const tabPanes = document.querySelectorAll('.settings-tab-pane');
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                tabBtns.forEach(b => b.classList.remove('active'));
+                tabPanes.forEach(p => p.classList.remove('active'));
+
+                btn.classList.add('active');
+                document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+
+                // حفظ الـ active tab في URL بدون reload
+                const url = new URL(window.location);
+                url.searchParams.set('tab', btn.dataset.tab);
+                history.replaceState(null, '', url);
+            });
+        });
+
+        // ── restore tab من URL (بعد save مثلاً)
+        const activeTab = new URLSearchParams(window.location.search).get('tab');
+        if (activeTab) {
+            const btn = document.querySelector(`.settings-tab-btn[data-tab="${activeTab}"]`);
+            if (btn) btn.click();
+        }
+
+        // ── بعد Save، روح للـ tab اللي كنت فيها
+        const form = document.querySelector('form');
+        form.addEventListener('submit', () => {
+            const current = document.querySelector('.settings-tab-btn.active')?.dataset.tab;
+            if (current) {
+                const url = new URL(form.action || window.location.href);
+                url.searchParams.set('tab', current);
+                form.action = url.toString();
+            }
+        });
+    </script>
+}

@@ -2,7 +2,9 @@
 using Microsoft.EntityFrameworkCore;
 using ZamaneStore.Data;
 using ZamaneStore.Modules.Catalog.Models;
-using ZamaneStore.Modules.Orders.Services; // ← أضف
+using ZamaneStore.Modules.Orders.Services;
+using ZamaneStore.Modules.Settings.Models;
+// ← أضف
 
 namespace ZamaneStore.Pages;
 
@@ -21,6 +23,8 @@ public class IndexModel : PageModel
     public List<Product> FeaturedProducts { get; private set; } = new();
     public List<Category> Categories { get; private set; } = new();
     public Dictionary<int, DiscountedProduct> Discounts { get; private set; } = new(); // ← أضف
+    public string MarqueeText { get; private set; } = string.Empty;
+
 
     public async Task OnGetAsync()
     {
@@ -34,6 +38,11 @@ public class IndexModel : PageModel
         Categories = await _db.Categories
             .AsNoTracking()
             .ToListAsync();
+
+        MarqueeText = await _db.StoreSettings
+    .Where(s => s.Key == "MarqueeText")
+    .Select(s => s.Value)
+    .FirstOrDefaultAsync() ?? DefaultSettings.MarqueeText;
 
         // ← أضف في الآخر بعد FeaturedProducts
         var productIds = FeaturedProducts.Select(p => p.Id).ToList();
