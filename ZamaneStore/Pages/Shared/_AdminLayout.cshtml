@@ -38,6 +38,7 @@
             flex-direction: column;
             z-index: 100;
             overflow-y: auto;
+            transition: transform .28s ease; 
         }
 
         .adm-brand {
@@ -327,7 +328,44 @@
             @RenderBody()
         </main>
     </div>
+    <!-- Mobile hamburger button -->
+    <button class="adm-hamburger" id="adminHamburger" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+    </button>
 
+    <!-- Overlay -->
+    <div class="adm-overlay" id="adminOverlay"></div>
+
+    <script>
+        (function () {
+            const btn     = document.getElementById('adminHamburger');
+            const sidebar = document.querySelector('.adm-sidebar');
+            const overlay = document.getElementById('adminOverlay');
+
+            function openSidebar() {
+                sidebar.classList.add('open');
+                overlay.classList.add('visible');
+                btn.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeSidebar() {
+                sidebar.classList.remove('open');
+                overlay.classList.remove('visible');
+                btn.classList.remove('open');
+                document.body.style.overflow = '';
+            }
+
+            btn.addEventListener('click', () =>
+                sidebar.classList.contains('open') ? closeSidebar() : openSidebar()
+            );
+            overlay.addEventListener('click', closeSidebar);
+
+            // Close on nav link click (good UX on mobile)
+            sidebar.querySelectorAll('.nav-link').forEach(a =>
+                a.addEventListener('click', closeSidebar)
+            );
+        })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
             crossorigin="anonymous" defer></script>
 

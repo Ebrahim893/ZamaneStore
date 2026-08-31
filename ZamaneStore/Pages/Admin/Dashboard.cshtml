@@ -162,7 +162,7 @@
 </style>
 
 @* Date Range Selector *@
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 px-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
     <h2 class="fw-bold mb-0" style="color:var(--zs-primary)">
         <i class="bi bi-speedometer2 me-2 text-accent"></i>Business Dashboard
     </h2>
@@ -178,7 +178,7 @@
 </div>
 
 @* Financial KPIs *@
-<div class="container-fluid px-4">
+<div class="container-fluid px-0">
     <div class="row g-3 mb-4">
         <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-3 h-100"><div class="card-body py-3 px-4"><div class="text-muted small mb-1">Gross Sales</div><div class="fw-bold" style="font-size:1.5rem;color:var(--zs-primary)">EGP @Model.GrossSales.ToString("N0")</div></div></div></div>
         <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-3 h-100"><div class="card-body py-3 px-4"><div class="text-muted small mb-1">Net Sales</div><div class="fw-bold" style="font-size:1.5rem;color:#16a34a">EGP @Model.NetSales.ToString("N0")</div></div></div></div>
@@ -262,7 +262,7 @@
     @* Stat Cards + Live Card *@
     <div class="row g-3 mb-4" id="statCards">
         @* Live Now *@
-        <div class="col-12 col-md-3">
+        <div class="col-12 col-sm-6 col-md-3">
             <div class="live-card h-100">
                 <div class="live-pulse"></div>
                 <div>
@@ -272,10 +272,10 @@
                 </div>
             </div>
         </div>
-        <div class="col-6 col-md-2"><div class="stat-card h-100"><div class="stat-icon">👁</div><div class="stat-label">Page Views</div><div class="stat-value" id="statViews">—</div><div class="stat-sub" id="statViewsSub"></div></div></div>
-        <div class="col-6 col-md-2"><div class="stat-card c2 h-100"><div class="stat-icon">🚶</div><div class="stat-label">Visits</div><div class="stat-value" id="statVisits">—</div></div></div>
-        <div class="col-6 col-md-2"><div class="stat-card c3 h-100"><div class="stat-icon">👤</div><div class="stat-label">Visitors</div><div class="stat-value" id="statVisitors">—</div></div></div>
-        <div class="col-6 col-md-2"><div class="stat-card c4 h-100"><div class="stat-icon">⏱</div><div class="stat-label">Avg. Duration</div><div class="stat-value" id="statDuration">—</div><div class="stat-sub">per visit</div></div></div>
+        <div class="col-6 col-sm-4 col-md-2"><div class="stat-card h-100"><div class="stat-icon">👁</div><div class="stat-label">Page Views</div><div class="stat-value" id="statViews">—</div><div class="stat-sub" id="statViewsSub"></div></div></div>
+        <div class="col-6 col-sm-4 col-md-2"><div class="stat-card c2 h-100"><div class="stat-icon">🚶</div><div class="stat-label">Visits</div><div class="stat-value" id="statVisits">—</div></div></div>
+        <div class="col-6 col-sm-4 col-md-2"><div class="stat-card c3 h-100"><div class="stat-icon">👤</div><div class="stat-label">Visitors</div><div class="stat-value" id="statVisitors">—</div></div></div>
+        <div class="col-6 col-sm-4 col-md-2"><div class="stat-card c4 h-100"><div class="stat-icon">⏱</div><div class="stat-label">Avg. Duration</div><div class="stat-value" id="statDuration">—</div><div class="stat-sub">per visit</div></div></div>
     </div>
 
     <div class="row g-3" id="detailSection">

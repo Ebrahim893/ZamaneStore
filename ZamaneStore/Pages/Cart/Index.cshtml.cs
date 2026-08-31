@@ -42,7 +42,7 @@ public class IndexModel : PageModel
         if (product is null || !product.IsActive) return RedirectToPage();
         if (quantity < 1) quantity = 1;
 
-        CartSessionHelper.AddOrUpdate(HttpContext.Session, new CartItem
+        CartSessionHelper.AddOrUpdate(HttpContext, new CartItem
         {
             ProductId = product.Id,
             Name = product.Name,
@@ -89,12 +89,6 @@ public class IndexModel : PageModel
     }
     public IActionResult OnPostProceedToCheckout()
     {
-        var cart = CartSessionHelper.GetCart(HttpContext.Session);
-        foreach (var item in cart)
-        {
-            var key = $"CheckoutStarted_{item.ProductId}";
-            HttpContext.Session.SetString(key, Guid.NewGuid().ToString());
-        }
         return RedirectToPage("/Checkout/Index");
     }
     private async Task LoadCartAsync()

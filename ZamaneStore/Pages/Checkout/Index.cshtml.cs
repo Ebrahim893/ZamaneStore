@@ -65,29 +65,19 @@ public class IndexModel : PageModel
         var sessionId = AnalyticsService.ResolveSessionId(HttpContext);
         foreach (var item in CartItems)
         {
-            var key = $"CheckoutStarted_{item.ProductId}";
-            var idemKey = HttpContext.Session.GetString(key);
-
-            if (!string.IsNullOrEmpty(idemKey))
+            await _analytics.TrackEventAsync(new AnalyticsEvent
             {
-                await _analytics.TrackEventAsync(new AnalyticsEvent
-                {
-                    IdempotencyKey = idemKey,
-                    SessionId = sessionId,
-                    EventType = AnalyticsEventType.CheckoutStarted,
-                    Path = "/Checkout/Index",
-                    PageName = "Checkout",
-                    Timestamp = DateTime.UtcNow,
-                    ProductId = item.ProductId,
-                    ProductName = item.Name,
-                    Quantity = item.Quantity
-                });
-
-                // امسح المفتاح بعد ما تسجّله
-                HttpContext.Session.Remove(key);
-            }
+                IdempotencyKey = item.CheckoutKey,
+                SessionId = sessionId,
+                EventType = AnalyticsEventType.CheckoutStarted,
+                Path = "/Checkout/Index",
+                PageName = "Checkout",
+                Timestamp = DateTime.UtcNow,
+                ProductId = item.ProductId,
+                ProductName = item.Name,
+                Quantity = item.Quantity
+            });
         }
-
         return Page();
     }
 

@@ -14,6 +14,9 @@ public class CartItem
     public int Quantity { get; set; }
     public string? ImagePath { get; set; }
 
+    // ← غير السطر ده
+    public string CheckoutKey { get; set; } = string.Empty;
+
     [System.Text.Json.Serialization.JsonIgnore]
     public decimal LineTotal => Price * Quantity;
 }
@@ -80,9 +83,6 @@ public static class CartSessionHelper
     }
 
     // ── Add / Update ──────────────────────────────────────────────────────
-    public static void AddOrUpdate(ISession session, CartItem incoming)
-        => AddOrUpdate(GetHttpContext(session), incoming);
-
     public static void AddOrUpdate(HttpContext ctx, CartItem incoming)
     {
         var cart = GetCart(ctx);
@@ -91,7 +91,11 @@ public static class CartSessionHelper
         if (existing is not null)
             existing.Quantity += incoming.Quantity;
         else
+        {
+            // ← ولّد الـ key مرة واحدة هنا بس
+            incoming.CheckoutKey = Guid.NewGuid().ToString();
             cart.Add(incoming);
+        }
 
         SaveCart(ctx, cart);
     }

@@ -114,12 +114,12 @@ app.Use(async (context, next) =>
     context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
     context.Response.Headers["Content-Security-Policy"] =
-        "default-src 'self'; " +
-        "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com; " +
-        "style-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; " +
-        "font-src 'self' fonts.gstatic.com cdn.jsdelivr.net cdnjs.cloudflare.com; " +
-        "img-src 'self' data: zamane25.myshopify.com;" +
-        "connect-src 'self' https://zamane-demo-analytics.vercel.app;";
+    "default-src 'self'; " +
+    "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com cloud.umami.is; " +
+    "style-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; " +
+    "font-src 'self' fonts.gstatic.com cdn.jsdelivr.net cdnjs.cloudflare.com; " +
+    "img-src 'self' data: zamane25.myshopify.com;" +
+    "connect-src 'self' https://zamane-demo-analytics.vercel.app cloud.umami.is eu.umami.is gateway.umami.is;";
     await next();
 });
 

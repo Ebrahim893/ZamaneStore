@@ -60,7 +60,7 @@ public class DetailModel : PageModel
         if (Quantity < 1) Quantity = 1;
         if (Quantity > product.StockQuantity) Quantity = product.StockQuantity;
 
-        CartSessionHelper.AddOrUpdate(HttpContext.Session, new CartItem
+        CartSessionHelper.AddOrUpdate(HttpContext, new CartItem
         {
             ProductId = product.Id,
             Name = product.Name,
