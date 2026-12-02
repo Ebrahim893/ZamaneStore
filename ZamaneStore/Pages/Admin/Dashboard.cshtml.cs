@@ -103,8 +103,7 @@ public class DashboardModel : PageModel
         NetSales = validOrders.Where(o => o.Status == OrderStatus.Delivered).Sum(o => o.SubTotal);
         ShippingRevenue = validOrders.Sum(o => o.ShippingCost);
 
-        var confirmedCount = validOrders.Count(o => o.Status == OrderStatus.Confirmed);
-        AverageOrderValue = confirmedCount > 0 ? NetSales / confirmedCount : 0;
+        AverageOrderValue = validOrders.Count > 0 ? GrossSales / validOrders.Count : 0;
     }
 
     private async Task LoadDailyTrendAsync(DateTime since)

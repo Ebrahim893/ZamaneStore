@@ -13,9 +13,28 @@
 
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/cart.css" asp-append-version="true" />
-    <script defer src="https://cloud.umami.is/script.js" data-website-id="9508fee6-d71e-47a4-b53d-5d1d5fd41af6"></script>
-
+    <link rel="stylesheet" href="~/css/wishlist.css" asp-append-version="true" />
+    <script defer src="https://umamizamanestore.premiumasp.net/script.js" data-website-id="e388e35a-01f4-44f3-bc20-b3f83a164ed1"></script>
+    <!-- Meta Pixel Code -->
+    <script>
+        !function(f,b,e,v,n,t,s)
+        {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+        n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+        if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+        n.queue=[];t=b.createElement(e);t.async=!0;
+        t.src=v;s=b.getElementsByTagName(e)[0];
+        s.parentNode.insertBefore(t,s)}(window, document,'script',
+        'https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', '1392457496309315');
+        fbq('track', 'PageView');
+    </script>
+    <noscript>
+        <img height="1" width="1" style="display:none"
+             src="https://www.facebook.com/tr?id=1392457496309315&ev=PageView&noscript=1" />
+    </noscript>
+    <!-- End Meta Pixel Code -->
     @await RenderSectionAsync("Head", required: false)
+
 </head>
 <body>
 
@@ -47,7 +66,17 @@
                 </button>
                 @{
                     var cartCount = CartSessionHelper.GetItemCount(Context.Session);
+                    var wishCount = WishlistHelper.GetCount(Context);
                 }
+                <a href="/Wishlist" class="icon-btn" aria-label="Wishlist">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                    </svg>
+                    @if (wishCount > 0)
+                    {
+                        <span class="cart-count wish-count">@wishCount</span>
+                    }
+                </a>
                 <a href="/Cart" class="icon-btn" aria-label="Cart">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                         <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
@@ -68,6 +97,11 @@
             <li><a href="/" class="mobile-link">Home</a></li>
             <li><a href="/Products" class="mobile-link">Catalog</a></li>
             <li><a href="/Categories" class="mobile-link">Collections</a></li>
+            <li>
+                <a href="/Wishlist" class="mobile-link">
+                    Wishlist@(wishCount > 0 ? $" ({wishCount})" : "")
+                </a>
+            </li>
             <li>
                 <a href="/Cart" class="mobile-link">
                     Cart@(cartCount > 0 ? $" ({cartCount})" : "")
@@ -245,7 +279,7 @@
                 return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
             }
         })();
-    </script>   
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

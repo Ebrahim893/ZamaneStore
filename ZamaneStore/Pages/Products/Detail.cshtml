@@ -1,5 +1,6 @@
 ﻿@page "{id:int}/{name?}"
 @model ZamaneStore.Pages.Products.DetailModel
+@using ZamaneStore.Infrastructure.Cart
 @{
     ViewData["Title"] = Model.Product.Name;
     ViewData["Description"] = Model.Product.Description?.Substring(0, Math.Min(Model.Product.Description.Length, 160));
@@ -11,6 +12,7 @@
     allImages.AddRange(Model.Product.Images.Select(i => i.ImagePath));
 
     var mainImage = allImages.FirstOrDefault() ?? "/images/no-image.webp";
+    var isInWishlist = WishlistHelper.IsInWishlist(ViewContext.HttpContext, Model.Product.Id);
 }
 
 @section Head {
@@ -141,6 +143,15 @@
                             </svg>
                             Add to Cart
                         </button>
+                        <button type="button"
+                                class="wish-heart-btn @(isInWishlist ? "active" : "")"
+                                id="wishHeartBtn"
+                                aria-label="Save to wishlist"
+                                data-product-id="@Model.Product.Id">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                            </svg>
+                        </button>
                         <a asp-page="/Products/Index" class="btn-back">← Back</a>
                     </div>
                 </form>
@@ -188,8 +199,8 @@
                         EGP @Model.ActiveDiscount.DiscountedPrice.ToString("N0")
                     </span>
                     <span style="background:#c0392b;color:#fff;font-size:.55rem;font-weight:700;
-                                 letter-spacing:.08em;text-transform:uppercase;
-                                 padding:.15rem .4rem;border-radius:1px;margin-left:.25rem;">
+                                         letter-spacing:.08em;text-transform:uppercase;
+                                         padding:.15rem .4rem;border-radius:1px;margin-left:.25rem;">
                         @Model.ActiveDiscount.Label
                     </span>
                 </span>
@@ -258,7 +269,7 @@
         }
 
         .detail-thumb-btn.active {
-            border-color: #e94560;
+            border-color: var(--sand, #b8a070);
             opacity: 1;
         }
 
@@ -276,6 +287,43 @@
         });
         btn.classList.add('active');
     }
+
+    // ── Wishlist heart toggle ─────────────────────────────────────────────
+    (function () {
+        var heartBtn = document.getElementById('wishHeartBtn');
+        if (!heartBtn) return;
+
+        heartBtn.addEventListener('click', function () {
+            var productId = heartBtn.dataset.productId;
+            var token = document.querySelector('input[name="__RequestVerificationToken"]');
+
+            fetch('/WishlistToggle?productId=' + productId, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token ? token.value : ''
+                }
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                heartBtn.classList.toggle('active', data.added);
+
+                // تحديث عداد الـ navbar لو موجود
+                var wishCountEl = document.querySelector('.wish-count');
+                if (data.count > 0) {
+                    if (!wishCountEl) {
+                        wishCountEl = document.createElement('span');
+                        wishCountEl.className = 'cart-count wish-count';
+                        document.querySelector('[aria-label="Wishlist"]')?.appendChild(wishCountEl);
+                    }
+                    wishCountEl.textContent = data.count;
+                } else if (wishCountEl) {
+                    wishCountEl.remove();
+                }
+            })
+            .catch(function (err) { console.error('Wishlist toggle error:', err); });
+        });
+    })();
 
     // ── Sticky bar ────────────────────────────────────────────────────────
     (function () {
@@ -299,4 +347,27 @@
             input.value = Math.min(max, Math.max(1, val));
         };
     })();
+
+
+
+        // ── Meta Pixel Events ─────────────────────────────────────────────────
+    fbq('track', 'ViewContent', {
+        content_ids: ['@Model.Product.Id'],
+        content_name: '@Model.Product.Name.Replace("'", "\\'")',
+        content_type: 'product',
+        value: @((Model.ActiveDiscount?.DiscountedPrice ?? Model.Product.Price).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)),
+        currency: 'EGP'
+    });
+
+    document.querySelectorAll('.btn-add-cart, .sticky-cart-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            fbq('track', 'AddToCart', {
+                content_ids: ['@Model.Product.Id'],
+                content_name: '@Model.Product.Name.Replace("'", "\\'")',
+                content_type: 'product',
+                value: @((Model.ActiveDiscount?.DiscountedPrice ?? Model.Product.Price).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)),
+                currency: 'EGP'
+            });
+        });
+    });
 </script>

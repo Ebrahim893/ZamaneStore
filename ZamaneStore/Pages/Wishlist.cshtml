@@ -1,0 +1,94 @@
+﻿@page
+@model ZamaneStore.Pages.WishlistModel
+@{
+    ViewData["Title"] = "Wishlist";
+}
+
+<section class="wish-section">
+    <div class="wish-header">
+        <h1 class="wish-title">Your Wishlist</h1>
+        @if (Model.Items.Any())
+        {
+            <span class="wish-count-label">@Model.Items.Count @(Model.Items.Count == 1 ? "item" : "items")</span>
+        }
+    </div>
+
+    @if (!Model.Items.Any())
+    {
+        <div class="wish-empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+            <p>Your wishlist is empty.</p>
+            <a href="/Products" class="wish-browse-btn">Browse Collection</a>
+        </div>
+    }
+    else
+    {
+        <div class="wish-grid">
+            @foreach (var item in Model.Items)
+            {
+                <div class="wish-card" data-product-id="@item.ProductId">
+                    <a href="/Products/Detail/@item.Slug" class="wish-img-wrap">
+                        <img src="@item.ImagePath" alt="@item.Name" loading="lazy" />
+                    </a>
+                    <div class="wish-info">
+                        <a href="/Products/Detail/@item.Slug" class="wish-name">@item.Name</a>
+                        <div class="wish-price-row">
+                            @if (item.OriginalPrice.HasValue && item.OriginalPrice > item.Price)
+                            {
+                                <span class="wish-original">EGP @item.OriginalPrice.Value.ToString("N0")</span>
+                            }
+                            <span class="wish-price">EGP @item.Price.ToString("N0")</span>
+                        </div>
+                    </div>
+                    <div class="wish-actions">
+                        <form method="post" asp-page-handler="AddToCart">
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <button type="submit" class="wish-cart-btn">Add to Cart</button>
+                        </form>
+                        <button class="wish-remove-btn"
+                                data-product-id="@item.ProductId"
+                                aria-label="Remove from wishlist">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.wish-remove-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var productId = btn.dataset.productId;
+                var card = btn.closest('.wish-card');
+
+                fetch('/Wishlist?handler=Remove&productId=' + productId, {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || '' }
+                }).then(function(r) {
+                    if (r.ok) {
+                        card.style.opacity = '0';
+                        card.style.transform = 'scale(0.95)';
+                        card.style.transition = 'all 0.3s ease';
+                        setTimeout(function() {
+                            card.remove();
+                            var remaining = document.querySelectorAll('.wish-card').length;
+                            if (remaining === 0) location.reload();
+                            else {
+                                var label = document.querySelector('.wish-count-label');
+                                if (label) label.textContent = remaining + ' ' + (remaining === 1 ? 'item' : 'items');
+                            }
+                        }, 300);
+                    }
+                });
+            });
+        });
+    </script>
+}

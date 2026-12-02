@@ -1,68 +1,702 @@
-﻿/* ── Analytics Section ─────────────────────────────────── */
-.stat-card {
-    background: #fff;
-    border: 1px solid #e9ecef;
-    border-radius: 12px;
-    padding: 1.25rem 1.25rem 1rem;
+﻿/* =========================================
+   ZAMANÉ — admin.css
+   Admin panel · Mirrors site.css aesthetic
+   Gold + Dark Sand palette, Cormorant + Montserrat
+   ========================================= */
+
+/* ── TOKENS (mirrors site.css) ─────────── */
+:root {
+    --sand: #b8a070;
+    --sand-light: #c9b38a;
+    --sand-bg: #c4a96e;
+    --bg: #f5f0e8; /* light sand — admin surface */
+    --dark: #1a1510;
+    --mid: #5a4a35;
+    --light: #f5f0e8;
+    --border: rgba(184,160,112,.25);
+    --surface: #fffdf9;
+    --font-display: 'Cormorant Garamond', serif;
+    --font-body: 'Montserrat', sans-serif;
+    --font-mono: 'DM Mono', 'Courier New', monospace;
+    --adm-width: 220px;
+    --adm-header-h: 60px;
+    --transition: 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── RESET BASE ─────────────────────────── */
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--dark);
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+/* ── SIDEBAR ────────────────────────────── */
+.adm-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--adm-width);
+    background: var(--dark);
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    transition: box-shadow .15s;
+    z-index: 200;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    transition: transform var(--transition), box-shadow var(--transition);
+    border-right: 1px solid rgba(184,160,112,.12);
 }
 
-    .stat-card:hover {
-        box-shadow: 0 4px 16px rgba(0,0,0,.07);
+    .adm-sidebar::-webkit-scrollbar {
+        display: none;
     }
 
-    .stat-card.c2 {
-        border-top: 3px solid #378ADD;
-    }
-
-    .stat-card.c3 {
-        border-top: 3px solid #1D9E75;
-    }
-
-    .stat-card.c4 {
-        border-top: 3px solid #e94560;
-    }
-
-.stat-icon {
-    font-size: 16px;
-    margin-bottom: 2px;
+/* Brand */
+.adm-brand {
+    display: flex;
+    flex-direction: column;
+    padding: 1.6rem 1.4rem 1.2rem;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+    text-decoration: none;
 }
 
-.stat-label {
-    font-size: .72rem;
-    font-weight: 700;
+    .adm-brand .brand-script {
+        font-family: var(--font-display);
+        font-size: 1.6rem;
+        font-weight: 300;
+        font-style: italic;
+        color: var(--sand-light);
+        line-height: 1;
+    }
+
+    .adm-brand .brand-sub {
+        font-size: .6rem;
+        letter-spacing: .2em;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.3);
+        margin-top: .4rem;
+    }
+
+/* Nav */
+.adm-nav {
+    flex: 1;
+    padding: 1.25rem 0 .5rem;
+}
+
+.nav-label {
+    display: block;
+    padding: .3rem 1.4rem;
+    font-size: .58rem;
+    font-weight: 600;
+    letter-spacing: .18em;
     text-transform: uppercase;
-    letter-spacing: .06em;
-    color: #6c757d;
+    color: rgba(255,255,255,.28);
+    margin-top: .5rem;
 }
 
-.stat-value {
-    font-size: 1.65rem;
-    font-weight: 700;
-    color: #1a1a2e;
-    line-height: 1.1;
+.adm-nav .nav-link {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .55rem 1.4rem;
+    color: rgba(255,255,255,.58) !important;
+    font-size: .78rem;
+    letter-spacing: .02em;
+    border-left: 2px solid transparent;
+    transition: background var(--transition), color var(--transition), border-color var(--transition);
 }
 
-.stat-sub {
-    font-size: .72rem;
-    color: #6c757d;
-    margin-top: 2px;
+    .adm-nav .nav-link i {
+        font-size: 1rem;
+        width: 16px;
+        text-align: center;
+        flex-shrink: 0;
+    }
+
+    .adm-nav .nav-link:hover {
+        background: rgba(184,160,112,.1);
+        color: var(--sand-light) !important;
+        border-left-color: rgba(184,160,112,.3);
+    }
+
+    .adm-nav .nav-link.active {
+        background: rgba(184,160,112,.14);
+        color: var(--sand-light) !important;
+        border-left-color: var(--sand);
+        font-weight: 500;
+    }
+
+/* Collapsible section toggles */
+.nav-section-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .3rem 1.4rem;
+    width: 100%;
+    background: none;
+    border: none;
+    cursor: pointer;
+    margin-top: .75rem;
 }
 
+    .nav-section-toggle .nav-label {
+        margin: 0;
+        padding: 0;
+    }
+
+.toggle-chevron {
+    font-size: .7rem;
+    color: rgba(255,255,255,.2);
+    transition: transform var(--transition), color var(--transition);
+}
+
+.nav-section-toggle[aria-expanded="true"] .toggle-chevron {
+    transform: rotate(180deg);
+}
+
+.nav-section-toggle:hover .toggle-chevron {
+    color: rgba(255,255,255,.45);
+}
+
+/* Logout */
+.adm-logout {
+    padding: 1rem 1.4rem;
+    border-top: 1px solid rgba(255,255,255,.07);
+}
+
+    .adm-logout a {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        color: rgba(255,255,255,.38);
+        font-size: .75rem;
+        transition: color var(--transition);
+    }
+
+        .adm-logout a:hover {
+            color: var(--sand-light);
+        }
+
+/* ── MAIN AREA ──────────────────────────── */
+.adm-main {
+    margin-left: var(--adm-width);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    transition: margin-left var(--transition);
+}
+
+/* Top bar */
+.adm-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(245,240,232,.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 1.75rem;
+    height: var(--adm-header-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+    .adm-topbar .page-title {
+        font-family: var(--font-display);
+        font-size: 1.4rem;
+        font-weight: 300;
+        font-style: italic;
+        color: var(--dark);
+        margin: 0;
+    }
+
+    .adm-topbar .store-link {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        font-size: .7rem;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        color: var(--mid);
+        transition: color var(--transition);
+    }
+
+        .adm-topbar .store-link:hover {
+            color: var(--sand);
+        }
+
+/* Content */
+.adm-content {
+    padding: 1.75rem;
+    flex: 1;
+}
+
+/* ── HAMBURGER (mobile) ─────────────────── */
+.adm-hamburger {
+    display: none;
+    position: fixed;
+    top: calc((var(--adm-header-h) - 36px) / 2);
+    left: 1rem;
+    z-index: 300;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--dark);
+    border: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px;
+    cursor: pointer;
+    transition: background var(--transition);
+}
+
+    .adm-hamburger:hover {
+        background: var(--mid);
+    }
+
+    .adm-hamburger span {
+        display: block;
+        width: 20px;
+        height: 1.5px;
+        background: var(--sand-light);
+        transition: transform var(--transition), opacity var(--transition);
+        border-radius: 2px;
+    }
+
+    .adm-hamburger.open span:nth-child(1) {
+        transform: translateY(6.5px) rotate(45deg);
+    }
+
+    .adm-hamburger.open span:nth-child(2) {
+        opacity: 0;
+    }
+
+    .adm-hamburger.open span:nth-child(3) {
+        transform: translateY(-6.5px) rotate(-45deg);
+    }
+
+/* Overlay */
+.adm-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(26,21,16,.55);
+    z-index: 150;
+    opacity: 0;
+    transition: opacity var(--transition);
+}
+
+    .adm-overlay.visible {
+        opacity: 1;
+    }
+
+/* ── CARDS / TABLES ─────────────────────── */
+.card {
+    background: var(--surface) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 1px 8px rgba(26,21,16,.06) !important;
+}
+
+.table-container {
+    background: var(--surface);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+
+.table {
+    color: var(--dark);
+    margin: 0;
+}
+
+    .table thead th {
+        background: rgba(184,160,112,.12) !important;
+        color: var(--mid) !important;
+        font-size: .65rem;
+        font-weight: 600;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        padding: .85rem 1rem !important;
+        border-bottom: 1px solid var(--border) !important;
+    }
+
+    .table tbody tr {
+        border-bottom: 1px solid rgba(184,160,112,.12);
+        transition: background var(--transition);
+    }
+
+        .table tbody tr:hover {
+            background: rgba(184,160,112,.06);
+        }
+
+    .table tbody td {
+        padding: .85rem 1rem !important;
+        vertical-align: middle;
+        color: var(--dark);
+        border: none !important;
+    }
+
+.table-light {
+    background: rgba(184,160,112,.1) !important;
+}
+
+/* Table responsive wrapper */
+.table-responsive {
+    border: none;
+}
+
+/* ── FORM CONTROLS ──────────────────────── */
+.form-control, .form-select {
+    background: var(--surface) !important;
+    border: 1px solid rgba(184,160,112,.4) !important;
+    color: var(--dark) !important;
+    border-radius: 6px !important;
+    font-family: var(--font-body);
+    font-size: .85rem;
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+    .form-control:focus, .form-select:focus {
+        border-color: var(--sand) !important;
+        box-shadow: 0 0 0 3px rgba(184,160,112,.18) !important;
+        outline: none;
+    }
+
+    .form-control::placeholder {
+        color: rgba(90,74,53,.4) !important;
+    }
+
+.input-group-text {
+    background: rgba(184,160,112,.1) !important;
+    border: 1px solid rgba(184,160,112,.4) !important;
+    color: var(--mid) !important;
+    font-size: .82rem;
+}
+
+.form-label {
+    color: var(--dark);
+    font-size: .8rem;
+    font-weight: 500;
+}
+
+.form-text {
+    color: var(--mid);
+    font-size: .7rem;
+}
+
+.form-check-input:checked {
+    background-color: var(--sand) !important;
+    border-color: var(--sand) !important;
+}
+
+.form-switch .form-check-input:checked {
+    background-color: var(--sand) !important;
+}
+
+textarea.form-control {
+    resize: vertical;
+}
+
+/* ── BUTTONS ────────────────────────────── */
+/* Primary = dark */
+.btn-dark, .btn-primary {
+    background: var(--dark) !important;
+    border-color: var(--dark) !important;
+    color: var(--sand-light) !important;
+    font-family: var(--font-body);
+    font-size: .78rem;
+    letter-spacing: .08em;
+    border-radius: 6px !important;
+    transition: background var(--transition), opacity var(--transition);
+}
+
+    .btn-dark:hover, .btn-primary:hover {
+        background: var(--mid) !important;
+        border-color: var(--mid) !important;
+        color: var(--sand-light) !important;
+        opacity: 1 !important;
+    }
+
+/* Secondary = outlined sand */
+.btn-secondary, .btn-outline-secondary {
+    background: transparent !important;
+    border: 1px solid rgba(184,160,112,.5) !important;
+    color: var(--mid) !important;
+    font-size: .78rem;
+    border-radius: 6px !important;
+    transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+    .btn-secondary:hover, .btn-outline-secondary:hover {
+        background: rgba(184,160,112,.12) !important;
+        border-color: var(--sand) !important;
+        color: var(--dark) !important;
+    }
+
+/* Outline variants */
+.btn-outline-danger {
+    border-color: rgba(192,57,43,.4) !important;
+    color: #c0392b !important;
+    font-size: .78rem;
+    border-radius: 6px !important;
+}
+
+    .btn-outline-danger:hover {
+        background: rgba(192,57,43,.08) !important;
+        border-color: #c0392b !important;
+    }
+
+.btn-outline-warning {
+    border-color: rgba(214,158,46,.4) !important;
+    color: #9a6e00 !important;
+    font-size: .78rem;
+    border-radius: 6px !important;
+}
+
+    .btn-outline-warning:hover {
+        background: rgba(214,158,46,.08) !important;
+        border-color: #d6a000 !important;
+    }
+
+.btn-outline-success {
+    border-color: rgba(25,135,84,.4) !important;
+    color: #198754 !important;
+    font-size: .78rem;
+    border-radius: 6px !important;
+}
+
+    .btn-outline-success:hover {
+        background: rgba(25,135,84,.08) !important;
+    }
+
+/* Small buttons */
+.btn-sm {
+    font-size: .72rem !important;
+    padding: .3rem .65rem !important;
+}
+
+/* Light button */
+.btn-light {
+    background: rgba(184,160,112,.12) !important;
+    border: 1px solid var(--border) !important;
+    color: var(--mid) !important;
+    border-radius: 6px !important;
+}
+
+    .btn-light:hover {
+        background: rgba(184,160,112,.22) !important;
+        color: var(--dark) !important;
+    }
+
+/* Pill variant */
+.rounded-pill {
+    border-radius: 50rem !important;
+}
+
+/* ── BADGES ─────────────────────────────── */
+.badge {
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: .65rem;
+    letter-spacing: .04em;
+}
+
+.bg-primary {
+    background: rgba(13,110,253,.15) !important;
+    color: #1e40af !important;
+}
+
+.bg-success {
+    background: rgba(25,135,84,.15) !important;
+    color: #0d5c3d !important;
+}
+
+.bg-warning {
+    background: rgba(255,193,7,.2) !important;
+    color: #7a5500 !important;
+}
+
+.bg-danger {
+    background: rgba(220,53,69,.15) !important;
+    color: #8b1a1a !important;
+}
+
+.bg-secondary {
+    background: rgba(90,74,53,.12) !important;
+    color: var(--mid) !important;
+}
+
+.bg-dark {
+    background: var(--dark) !important;
+    color: var(--sand-light) !important;
+}
+
+.bg-info {
+    background: rgba(13,202,240,.12) !important;
+    color: #0a7a8a !important;
+}
+
+.bg-light {
+    background: rgba(184,160,112,.12) !important;
+    color: var(--dark) !important;
+}
+
+.text-dark {
+    color: var(--dark) !important;
+}
+
+/* ── ALERTS ─────────────────────────────── */
+.alert {
+    border-radius: 8px;
+    font-size: .82rem;
+    border-width: 1px;
+}
+
+.alert-success {
+    background: rgba(184,160,112,.15) !important;
+    border-color: rgba(184,160,112,.3) !important;
+    color: var(--mid) !important;
+}
+
+.alert-danger {
+    background: rgba(192,57,43,.08) !important;
+    border-color: rgba(192,57,43,.25) !important;
+    color: #8b1a1a !important;
+}
+
+.alert-info {
+    background: rgba(184,160,112,.1) !important;
+    border-color: var(--border) !important;
+    color: var(--mid) !important;
+}
+
+.alert-warning {
+    background: rgba(214,158,46,.1) !important;
+    border-color: rgba(214,158,46,.3) !important;
+    color: #7a5500 !important;
+}
+
+/* ── SECTION HEADINGS ───────────────────── */
+h1, h2 {
+    font-family: var(--font-display);
+    font-weight: 300;
+    color: var(--dark);
+}
+
+h2 {
+    font-size: 1.8rem;
+}
+
+h5 {
+    font-weight: 600;
+    font-size: .9rem;
+}
+
+/* Page header area */
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+/* ── STAT CARDS (Dashboard) ─────────────── */
+.stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 1.4rem;
+    position: relative;
+    overflow: hidden;
+}
+
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, var(--sand), transparent);
+    }
+
+    .stat-card .stat-icon {
+        font-size: 1.2rem;
+        margin-bottom: .5rem;
+        line-height: 1;
+    }
+
+    .stat-card .stat-label {
+        font-size: .62rem;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--mid);
+        margin-bottom: .3rem;
+    }
+
+    .stat-card .stat-value {
+        font-family: var(--font-display);
+        font-size: 2rem;
+        font-weight: 300;
+        color: var(--dark);
+        line-height: 1;
+    }
+
+    .stat-card .stat-sub {
+        font-size: .65rem;
+        color: rgba(90,74,53,.5);
+        margin-top: .3rem;
+    }
+
+    /* c2/c3/c4 accent tops */
+    .stat-card.c2::before {
+        background: linear-gradient(90deg, var(--sand-light), transparent);
+    }
+
+    .stat-card.c3::before {
+        background: linear-gradient(90deg, #c9a96e, transparent);
+    }
+
+    .stat-card.c4::before {
+        background: linear-gradient(90deg, #a88a52, transparent);
+    }
+
+/* ── ANALYTICS SECTION CARDS ────────────── */
 .dash-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 1.25rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+    gap: .5rem;
 }
 
 .dash-title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #1a1a2e;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--dark);
     margin: 0;
     display: flex;
     align-items: center;
@@ -70,137 +704,58 @@
 }
 
     .dash-title span {
-        color: #e94560;
+        color: var(--sand);
     }
 
 .live-dot {
-    display: inline-block;
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #22c55e;
-    animation: livePulse 1.8s ease-in-out infinite;
+    background: #00c97a;
+    box-shadow: 0 0 6px #00c97a;
+    animation: pulse 1.8s infinite;
+    flex-shrink: 0;
 }
 
-@keyframes livePulse {
-    0%,100% {
+@keyframes pulse {
+    0%, 100% {
         opacity: 1;
-        transform: scale(1)
+        transform: scale(1);
     }
 
     50% {
-        opacity: .6;
-        transform: scale(.85)
+        opacity: .5;
+        transform: scale(.85);
     }
 }
 
-.period-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 1.25rem;
-}
-
-.period-btn {
-    padding: .3rem .75rem;
-    border-radius: 50rem;
+.dash-error {
+    background: rgba(192,57,43,.08);
+    border: 1px solid rgba(192,57,43,.2);
+    border-radius: 6px;
+    color: #8b1a1a;
+    padding: .65rem 1rem;
     font-size: .78rem;
-    font-weight: 500;
-    border: 1px solid #e9ecef;
-    background: #fff;
-    color: #6c757d;
-    cursor: pointer;
-    transition: all .15s;
+    margin-bottom: 1rem;
 }
-
-    .period-btn:hover {
-        border-color: #1a1a2e;
-        color: #1a1a2e;
-    }
-
-    .period-btn.active {
-        background: #1a1a2e;
-        border-color: #1a1a2e;
-        color: #fff;
-    }
-
-.section-card {
-    background: #fff;
-    border: 1px solid #e9ecef;
-    border-radius: 12px;
-    padding: 1.1rem 1.25rem 1rem;
-    height: 100%;
-}
-
-.section-title {
-    font-size: .75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    color: #6c757d;
-    margin-bottom: .9rem;
-}
-
-.bar-item {
-    margin-bottom: .65rem;
-}
-
-.bar-label {
-    display: flex;
-    justify-content: space-between;
-    font-size: .82rem;
-    color: #333;
-    margin-bottom: 3px;
-}
-
-.bar-count {
-    font-weight: 600;
-    color: #1a1a2e;
-    font-size: .78rem;
-}
-
-.bar-track {
-    height: 5px;
-    background: #f0f0f5;
-    border-radius: 50rem;
-    overflow: hidden;
-}
-
-.bar-fill {
-    height: 100%;
-    border-radius: 50rem;
-    background: #1a1a2e;
-    transition: width .4s ease;
-}
-
-    .bar-fill.c2 {
-        background: #378ADD;
-    }
-
-    .bar-fill.c3 {
-        background: #1D9E75;
-    }
-
-    .bar-fill.c4 {
-        background: #e94560;
-    }
 
 .dash-loading {
     display: flex;
     align-items: center;
     gap: .5rem;
-    color: #6c757d;
-    font-size: .82rem;
+    color: var(--mid);
+    font-size: .75rem;
     padding: .5rem 0;
 }
 
 .spinner {
     width: 14px;
     height: 14px;
-    border: 2px solid #ddd;
-    border-top-color: #1a1a2e;
+    border: 2px solid var(--border);
+    border-top-color: var(--sand);
     border-radius: 50%;
     animation: spin .7s linear infinite;
+    flex-shrink: 0;
 }
 
 @keyframes spin {
@@ -209,344 +764,248 @@
     }
 }
 
-.dash-error {
-    background: #fff3cd;
-    border: 1px solid #ffc107;
-    color: #856404;
-    padding: .7rem 1rem;
-    border-radius: 8px;
-    font-size: .85rem;
-    margin-bottom: 1rem;
-}
-
 .last-updated {
-    font-size: .72rem;
-    color: #6c757d;
+    font-size: .65rem;
+    letter-spacing: .08em;
+    color: rgba(90,74,53,.4);
     text-align: right;
     margin-top: .75rem;
 }
-/* ══════════════════════════════════════
-   RESPONSIVE FIXES — Mobile & Tablet
-   ══════════════════════════════════════ */
 
-/* Hamburger toggle button */
-.adm-hamburger {
-    display: none;
-    position: fixed;
-    top: .75rem;
-    left: .75rem;
-    z-index: 200;
-    background: #1a1a2e;
-    border: none;
-    border-radius: 8px;
-    padding: .45rem .6rem;
+/* Period buttons */
+.period-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-bottom: 1.25rem;
+}
+
+.period-btn {
+    padding: .32rem .85rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 50rem;
+    font-family: var(--font-body);
+    font-size: .68rem;
+    letter-spacing: .06em;
+    color: var(--mid);
     cursor: pointer;
-    flex-direction: column;
-    gap: 5px;
+    transition: background var(--transition), border-color var(--transition), color var(--transition);
 }
 
-    .adm-hamburger span {
-        display: block;
-        width: 22px;
-        height: 2px;
-        background: #fff;
-        border-radius: 2px;
-        transition: transform .25s, opacity .25s;
+    .period-btn:hover {
+        background: rgba(184,160,112,.12);
+        border-color: var(--sand);
+        color: var(--dark);
     }
 
-    .adm-hamburger.open span:nth-child(1) {
-        transform: translateY(7px) rotate(45deg);
+    .period-btn.active {
+        background: var(--dark);
+        border-color: var(--dark);
+        color: var(--sand-light);
     }
 
-    .adm-hamburger.open span:nth-child(2) {
-        opacity: 0;
-    }
-
-    .adm-hamburger.open span:nth-child(3) {
-        transform: translateY(-7px) rotate(-45deg);
-    }
-
-/* Overlay behind sidebar on mobile */
-.adm-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,.45);
-    z-index: 99;
+/* Section card (pages, regions, etc.) */
+.section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.2rem 1.3rem;
+    height: 100%;
 }
 
-    .adm-overlay.visible {
-        display: block;
+.section-title {
+    font-size: .68rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--mid);
+    font-weight: 600;
+    margin-bottom: .85rem;
+}
+
+/* Bar items */
+.bar-item {
+    margin-bottom: .65rem;
+}
+
+.bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: .72rem;
+    color: var(--dark);
+    margin-bottom: .28rem;
+    gap: .5rem;
+}
+
+.bar-count {
+    color: var(--mid);
+    white-space: nowrap;
+    font-size: .68rem;
+}
+
+.bar-track {
+    height: 5px;
+    background: rgba(184,160,112,.15);
+    border-radius: 50rem;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    background: var(--sand);
+    border-radius: 50rem;
+    transition: width .4s ease;
+}
+
+    .bar-fill.c2 {
+        background: var(--sand-light);
     }
 
-@media (max-width: 768px) {
-    /* Show hamburger */
-    .adm-hamburger {
-        display: flex;
+    .bar-fill.c3 {
+        background: #c9a96e;
     }
 
-    /* Sidebar slides off-screen by default */
+    .bar-fill.c4 {
+        background: #a88a52;
+    }
+
+/* ── MISCELLANEOUS ──────────────────────── */
+.text-muted {
+    color: var(--mid) !important;
+}
+
+.text-success {
+    color: #0d5c3d !important;
+}
+
+.text-danger {
+    color: #8b1a1a !important;
+}
+
+.text-warning {
+    color: #7a5500 !important;
+}
+
+.text-primary {
+    color: var(--sand) !important;
+}
+
+.fw-semibold {
+    font-weight: 600;
+}
+
+.fw-bold {
+    font-weight: 700;
+}
+
+.shadow-sm {
+    box-shadow: 0 1px 8px rgba(26,21,16,.07) !important;
+}
+
+.border-bottom {
+    border-bottom: 1px solid var(--border) !important;
+}
+
+.border-0 {
+    border: none !important;
+}
+
+/* Collapse sections inside sidebar */
+.collapse {
+    transition: none;
+}
+
+/* TempData success messages */
+.alert-success-custom {
+    background: rgba(184,160,112,.15);
+    border: 1px solid rgba(184,160,112,.35);
+    border-radius: 8px;
+    padding: .7rem 1.1rem;
+    font-size: .8rem;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: var(--mid);
+    margin-bottom: 1.25rem;
+}
+
+/* ── RESPONSIVE ─────────────────────────── */
+@media (max-width: 900px) {
     .adm-sidebar {
         transform: translateX(-100%);
-        transition: transform .28s ease;
-        z-index: 150;
+        box-shadow: none;
     }
 
         .adm-sidebar.open {
             transform: translateX(0);
+            box-shadow: 4px 0 30px rgba(26,21,16,.3);
         }
 
-    /* Main takes full width */
     .adm-main {
         margin-left: 0;
     }
 
-    /* Topbar: add left padding so title doesn't hide behind hamburger */
     .adm-topbar {
         padding-left: 3.5rem;
     }
 
-    /* KPI cards: stack 2-per-row minimum, shrink font */
-    .adm-content .row .col-6.col-md-3 > .card .fw-bold[style*="1.5rem"] {
-        font-size: 1.1rem !important;
+    .adm-hamburger {
+        display: flex;
     }
 
-    .adm-content .row .col-6.col-md-3 > .card .text-muted.small {
-        font-size: .68rem !important;
+    .adm-overlay {
+        display: block;
+        pointer-events: none;
     }
 
-    .adm-content .row .col-6.col-md-3 > .card .card-body {
-        padding: .75rem !important;
-    }
-
-    /* Order status cards — reduce icon size */
-    .adm-content .row .col-6.col-md-3 > .card .bi[style*="1.5rem"] {
-        font-size: 1.1rem !important;
-    }
-
-    /* Analytics stat cards — smaller font */
-    .stat-value {
-        font-size: 1.25rem;
-    }
-
-    .live-card .stat-value {
-        font-size: 1.5rem;
-    }
-
-    /* Period bar — wrap nicely */
-    .period-bar {
-        gap: 5px;
-    }
-
-    .period-btn {
-        font-size: .72rem;
-        padding: .25rem .6rem;
-    }
-
-    /* Section cards full width */
-    .section-card {
-        margin-bottom: .5rem;
-    }
-
-    /* Business Dashboard title */
-    h2.fw-bold {
-        font-size: 1.2rem !important;
-    }
-
-    /* Days selector buttons */
-    .d-flex.gap-2 .btn-sm {
-        padding: .25rem .65rem;
-        font-size: .75rem;
-    }
-
-    /* Recent Orders table — horizontal scroll already works */
-    .table thead th, .table tbody td {
-        padding: .65rem !important;
-        font-size: .82rem;
-    }
-
-    /* Cart abandonment summary strip — 2 cols on mobile */
-    .abandonment-summary-cell {
-        border-right: none;
-        border-bottom: 1px solid #e9ecef;
-    }
-
-    .col-6.col-md-3.abandonment-summary-cell {
-        border-right: 1px solid #e9ecef;
-    }
-
-        .col-6.col-md-3.abandonment-summary-cell:nth-child(even) {
-            border-right: none;
-        }
-
-        .col-6.col-md-3.abandonment-summary-cell + .col-6.col-md-3:nth-child(3),
-        .col-6.col-md-3.abandonment-summary-cell + .col-6.col-md-3:nth-child(4) {
-            border-bottom: none;
+        .adm-overlay.visible {
+            pointer-events: all;
         }
 }
 
-@media (max-width: 480px) {
-    /* Extra small — tighten content padding */
+@media (max-width: 600px) {
     .adm-content {
-        padding: 1rem .75rem;
+        padding: 1rem;
     }
 
-    /* Full-width day pills */
-    .d-flex.flex-wrap.justify-content-between {
-        flex-direction: column !important;
-        align-items: flex-start !important;
-    }
-
-    /* KPI values smaller */
-    .stat-value {
-        font-size: 1.1rem;
-    }
-
-    /* Hide period bar label text if too cramped */
-    .period-btn {
-        padding: .22rem .5rem;
-        font-size: .68rem;
-    }
-}
-/* ══ MOBILE KPI CARD FIX ══ */
-@media (max-width: 768px) {
-
-    /* Force single-column KPI section on very small screens */
-    .adm-content .container-fluid .row.g-3.mb-4 .col-6 {
-        width: 50% !important;
-    }
-
-    /* Shrink all card-body padding */
-    .adm-content .card-body {
-        padding: .5rem .6rem !important;
-    }
-
-        /* Shrink the big EGP numbers */
-        .adm-content .card-body .fw-bold[style] {
-            font-size: .95rem !important;
-            line-height: 1.2 !important;
-            word-break: break-word;
-        }
-
-        /* Shrink label */
-        .adm-content .card-body .text-muted {
-            font-size: .65rem !important;
-            line-height: 1.2;
-        }
-
-        /* Order status icons */
-        .adm-content .card-body .bi {
-            font-size: .95rem !important;
-        }
-
-    /* Topbar title + link */
-    .adm-topbar .page-title {
-        font-size: .88rem;
-    }
-
-    .adm-topbar .store-link {
-        display: none;
-    }
-
-    /* Business Dashboard header row */
-    .adm-content h2.fw-bold {
-        font-size: 1rem !important;
-    }
-
-    .adm-content .d-flex.gap-2 .btn-sm {
-        font-size: .7rem;
-        padding: .2rem .55rem;
-    }
-
-    /* Products page & table HTML showing raw tags — hide Description col */
-    .table td:nth-child(2),
-    .table th:nth-child(2) {
-        max-width: 120px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-}
-
-@media (max-width: 480px) {
-    .adm-content {
-        padding: .75rem .5rem;
-    }
-
-        /* Stack KPI to 1-per-row on tiny screens */
-        .adm-content .container-fluid .row.g-3.mb-4 .col-6 {
-            width: 100% !important;
-        }
-}
-/* ══════════════════════════════════════
-   RESPONSIVE FIXES v2 — Mobile & Tablet
-   اضف الكود ده في آخر admin.css
-   ══════════════════════════════════════ */
-
-/* Fix: Live card variables */
-.live-card {
-    --surface: #f4f6fb;
-    --border: #e9ecef;
-    --muted: #6c757d;
-}
-
-/* Fix: Body overflow على موبايل */
-body {
-    overflow-x: hidden;
-}
-
-/* Fix: Analytics section cards grid على موبايل */
-@media (max-width: 768px) {
-    /* Dashboard header — remove double padding */
-    .adm-content > .d-flex.flex-wrap.justify-content-between {
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-        flex-direction: column;
-        align-items: flex-start !important;
-        gap: .75rem !important;
-    }
-
-        .adm-content > .d-flex.flex-wrap.justify-content-between .d-flex.gap-2 {
-            flex-wrap: wrap;
-        }
-
-    /* Analytics stat cards — 2 col على موبايل */
-    .row.g-3 > .col-md-6 {
-        width: 100%;
-    }
-
-    /* Cart abandonment table — hide low-priority columns */
-    .table.cart-abandon-table th:nth-child(4),
-    .table.cart-abandon-table td:nth-child(4),
-    .table.cart-abandon-table th:nth-child(5),
-    .table.cart-abandon-table td:nth-child(5) {
-        display: none;
-    }
-
-    /* Recent orders table — hide less important cols */
-    .table.recent-orders-table th:nth-child(4),
-    .table.recent-orders-table td:nth-child(4) {
-        display: none;
-    }
-}
-
-@media (max-width: 480px) {
-    /* KPI cards — make values readable */
-    .adm-content .card-body .fw-bold[style] {
-        word-break: break-all;
-    }
-
-    /* Topbar on very small phones */
     .adm-topbar {
-        padding-left: 3.75rem;
-        padding-right: 1rem;
+        padding: 0 1rem 0 3.5rem;
     }
 
         .adm-topbar .page-title {
-            font-size: .82rem;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: calc(100vw - 5rem);
+            font-size: 1.15rem;
         }
+
+        .adm-topbar .store-link span {
+            display: none;
+        }
+
+    .period-bar {
+        gap: .3rem;
+    }
+
+    .period-btn {
+        font-size: .63rem;
+        padding: .28rem .65rem;
+    }
+
+    .stat-card .stat-value {
+        font-size: 1.6rem;
+    }
+
+    h2 {
+        font-size: 1.4rem;
+    }
+}
+
+@media (max-width: 400px) {
+    .adm-content {
+        padding: .75rem;
+    }
+
+    .table thead th,
+    .table tbody td {
+        padding: .65rem .75rem !important;
+        font-size: .78rem;
+    }
 }

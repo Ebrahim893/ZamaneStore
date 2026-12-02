@@ -28,6 +28,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // ── Application Services ──────────────────────────────────────────────────
 builder.Services.AddScoped<IShippingService, ShippingService>();
 builder.Services.AddScoped<IImageService, ImageService>();
+builder.Services.AddScoped<ZamaneStore.Modules.Catalog.Services.IProductService,
+                     ZamaneStore.Modules.Catalog.Services.ProductService>();
 builder.Services.AddScoped<ZamaneStore.Modules.Analytics.Services.IAnalyticsService,
                      ZamaneStore.Modules.Analytics.Services.AnalyticsService>();
 builder.Services.AddScoped<ZamaneStore.Modules.Orders.Services.DealService>();
@@ -114,12 +116,12 @@ app.Use(async (context, next) =>
     context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
     context.Response.Headers["Content-Security-Policy"] =
-    "default-src 'self'; " +
-    "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com cloud.umami.is; " +
-    "style-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; " +
-    "font-src 'self' fonts.gstatic.com cdn.jsdelivr.net cdnjs.cloudflare.com; " +
-    "img-src 'self' data: zamane25.myshopify.com;" +
-    "connect-src 'self' https://zamane-demo-analytics.vercel.app cloud.umami.is eu.umami.is gateway.umami.is;";
+"default-src 'self'; " +
+"script-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com cloud.umami.is https://umamizamanestore.premiumasp.net connect.facebook.net; " +
+"style-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; " +
+"font-src 'self' fonts.gstatic.com cdn.jsdelivr.net cdnjs.cloudflare.com; " +
+"img-src 'self' data: zamane25.myshopify.com www.facebook.com; " +
+"connect-src 'self' https://umamizamanestore.premiumasp.net https://zamane-demo-analytics.vercel.app cloud.umami.is eu.umami.is gateway.umami.is www.facebook.com https://www.facebook.com;";
     await next();
 });
 

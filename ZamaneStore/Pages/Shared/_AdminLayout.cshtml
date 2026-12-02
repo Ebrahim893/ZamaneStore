@@ -3,306 +3,142 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] — ZamaneStore Admin</title>
+    <title>@ViewData["Title"] — Zamané Admin</title>
 
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Montserrat:wght@300;400;500;600&display=swap"
+          rel="stylesheet" />
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
           crossorigin="anonymous" />
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="~/css/admin.css" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
 
+    @* CSS variables needed by Dashboard inline styles *@
     <style>
         :root {
-            --adm-sidebar: #1a1a2e;
-            --adm-accent: #e94560;
-            --adm-surface: #f4f6fb;
-            --adm-width: 230px;
-        }
-
-        body {
-            background: var(--adm-surface);
-            margin: 0;
-            font-family: 'Segoe UI', system-ui, sans-serif;
-        }
-
-        /* Sidebar */
-        .adm-sidebar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            bottom: 0;
-            width: var(--adm-width);
-            background: var(--adm-sidebar);
-            display: flex;
-            flex-direction: column;
-            z-index: 100;
-            overflow-y: auto;
-            transition: transform .28s ease; 
-        }
-
-        .adm-brand {
-            padding: 1.5rem 1.25rem 1rem;
-            font-size: 1.25rem;
-            font-weight: 800;
-            color: #fff;
-            border-bottom: 1px solid rgba(255,255,255,.08);
-            text-decoration: none;
-        }
-
-            .adm-brand span {
-                color: var(--adm-accent);
-            }
-
-            .adm-brand small {
-                display: block;
-                font-size: .7rem;
-                font-weight: 400;
-                color: rgba(255,255,255,.45);
-                margin-top: 2px;
-            }
-
-        .adm-nav {
-            padding: 1rem 0;
-            flex: 1;
-        }
-
-            .adm-nav .nav-label {
-                padding: .35rem 1.25rem;
-                font-size: .7rem;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: .08em;
-                color: rgba(255,255,255,.35);
-            }
-
-            .adm-nav .nav-link {
-                display: flex;
-                align-items: center;
-                gap: .6rem;
-                padding: .55rem 1.25rem;
-                color: rgba(255,255,255,.72) !important;
-                font-size: .9rem;
-                border-radius: 0;
-                transition: background .15s, color .15s;
-            }
-
-                .adm-nav .nav-link:hover,
-                .adm-nav .nav-link.active {
-                    background: rgba(255,255,255,.08);
-                    color: #fff !important;
-                }
-
-                .adm-nav .nav-link.active {
-                    border-left: 3px solid var(--adm-accent);
-                    padding-left: calc(1.25rem - 3px);
-                }
-
-                .adm-nav .nav-link i {
-                    font-size: 1.05rem;
-                    opacity: .85;
-                    width: 18px;
-                    text-align: center;
-                }
-
-        /* Collapsible section toggles */
-        .nav-section-toggle {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: .35rem 1.25rem;
-            cursor: pointer;
-            background: none;
-            border: none;
-            width: 100%;
-            text-align: left;
-        }
-
-            .nav-section-toggle .nav-label {
-                padding: 0;
-                transition: color .15s;
-            }
-
-            .nav-section-toggle:hover .nav-label {
-                color: rgba(255,255,255,.6);
-            }
-
-            .nav-section-toggle .toggle-chevron {
-                font-size: .75rem;
-                color: rgba(255,255,255,.25);
-                transition: transform .22s ease, color .15s;
-            }
-
-            .nav-section-toggle[aria-expanded="true"] .toggle-chevron {
-                transform: rotate(180deg);
-            }
-
-        .adm-logout {
-            padding: 1rem 1.25rem;
-            border-top: 1px solid rgba(255,255,255,.08);
-        }
-
-            .adm-logout a {
-                display: flex;
-                align-items: center;
-                gap: .5rem;
-                color: rgba(255,255,255,.55);
-                font-size: .85rem;
-                text-decoration: none;
-                transition: color .2s;
-            }
-
-                .adm-logout a:hover {
-                    color: #fff;
-                }
-
-        /* Main area */
-        .adm-main {
-            margin-left: var(--adm-width);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .adm-topbar {
-            background: #fff;
-            border-bottom: 1px solid #e9ecef;
-            padding: .9rem 1.75rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            position: sticky;
-            top: 0;
-            z-index: 50;
-        }
-
-            .adm-topbar .page-title {
-                font-weight: 700;
-                font-size: 1.05rem;
-                color: #1a1a2e;
-                margin: 0;
-            }
-
-            .adm-topbar .store-link {
-                font-size: .85rem;
-                color: #6c757d;
-                text-decoration: none;
-                transition: color .2s;
-            }
-
-                .adm-topbar .store-link:hover {
-                    color: var(--adm-accent);
-                }
-
-        .adm-content {
-            padding: 1.75rem;
-            flex: 1;
+            --zs-primary: #1a1510;
+            --adm-sidebar: #1a1510;
+            --adm-accent: #b8a070;
+            --surface: #fffdf9;
+            --border: rgba(184,160,112,.25);
+            --muted: #5a4a35;
         }
     </style>
 </head>
 <body>
 
-    <!-- SIDEBAR -->
-    <aside class="adm-sidebar">
+    <!-- ══ SIDEBAR ═══════════════════════════════════════════════════════ -->
+    <aside class="adm-sidebar" id="adminSidebar">
+
         <a class="adm-brand" asp-page="/Admin/Dashboard">
-            Zamane<span>Store</span>
-            <small>Admin Panel</small>
+            <span class="brand-script">Zamané</span>
+            <span class="brand-sub">Admin Panel</span>
         </a>
 
         <nav class="adm-nav">
 
-            <div class="nav-label">Overview</div>
-            <a class="nav-link" asp-page="/Admin/Dashboard">
+            <span class="nav-label">Overview</span>
+            <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("Dashboard") == true ? "active" : "")"
+               asp-page="/Admin/Dashboard">
                 <i class="bi bi-speedometer2"></i> Dashboard
             </a>
 
             <!-- Catalog -->
-            <button class="nav-section-toggle mt-2"
+            <button class="nav-section-toggle"
                     data-bs-toggle="collapse"
                     data-bs-target="#nav-catalog"
                     aria-expanded="true">
                 <span class="nav-label">Catalog</span>
                 <i class="bi bi-chevron-down toggle-chevron"></i>
             </button>
-            <div class="collapse" id="nav-catalog">
-                <a class="nav-link" asp-page="/Admin/Products/Index">
+            <div class="collapse show" id="nav-catalog">
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("/Admin/Products/Index") == true ? "active" : "")"
+                   asp-page="/Admin/Products/Index">
                     <i class="bi bi-box-seam"></i> Products
                 </a>
-                <a class="nav-link" asp-page="/Admin/Products/Edit">
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("/Admin/Products/Edit") == true ? "active" : "")"
+                   asp-page="/Admin/Products/Edit">
                     <i class="bi bi-plus-circle"></i> Add Product
                 </a>
-                <a class="nav-link" asp-page="/Admin/Categories/Index">
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("Categories") == true ? "active" : "")"
+                   asp-page="/Admin/Categories/Index">
                     <i class="bi bi-tags"></i> Categories
                 </a>
             </div>
 
             <!-- Sales -->
-            <button class="nav-section-toggle mt-2"
+            <button class="nav-section-toggle"
                     data-bs-toggle="collapse"
                     data-bs-target="#nav-sales"
                     aria-expanded="true">
                 <span class="nav-label">Sales</span>
                 <i class="bi bi-chevron-down toggle-chevron"></i>
             </button>
-            <div class="collapse" id="nav-sales">
-                <a class="nav-link" asp-page="/Admin/Orders/Index">
+            <div class="collapse show" id="nav-sales">
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("Orders") == true ? "active" : "")"
+                   asp-page="/Admin/Orders/Index">
                     <i class="bi bi-receipt"></i> Orders
                 </a>
-                <a class="nav-link" asp-page="/Admin/Customers/Index">
-                    <i class="bi bi-people-fill"></i> Customers
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("Customers") == true ? "active" : "")"
+                   asp-page="/Admin/Customers/Index">
+                    <i class="bi bi-people"></i> Customers
                 </a>
-                <a class="nav-link" asp-page="/Admin/PromoCodes/Index">
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("PromoCodes") == true ? "active" : "")"
+                   asp-page="/Admin/PromoCodes/Index">
                     <i class="bi bi-ticket-perforated"></i> Promo Codes
                 </a>
-                <a class="nav-link" asp-page="/Admin/Deals/Index">
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("Deals") == true ? "active" : "")"
+                   asp-page="/Admin/Deals/Index">
                     <i class="bi bi-gift"></i> Deals
                 </a>
-                <a class="nav-link" asp-page="/Admin/Discounts/Index">
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("Discounts") == true ? "active" : "")"
+                   asp-page="/Admin/Discounts/Index">
                     <i class="bi bi-percent"></i> Discounts
                 </a>
             </div>
 
             <!-- Marketing -->
-            <button class="nav-section-toggle mt-2"
+            <button class="nav-section-toggle"
                     data-bs-toggle="collapse"
                     data-bs-target="#nav-marketing"
                     aria-expanded="true">
                 <span class="nav-label">Marketing</span>
                 <i class="bi bi-chevron-down toggle-chevron"></i>
             </button>
-
-            <div class="collapse" id="nav-marketing">
-                <a class="nav-link" asp-page="/Admin/Subscribers/Index">
+            <div class="collapse show" id="nav-marketing">
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("Subscribers") == true ? "active" : "")"
+                   asp-page="/Admin/Subscribers/Index">
                     <i class="bi bi-envelope-heart"></i> Subscribers
                 </a>
             </div>
 
             <!-- Settings -->
-            <button class="nav-section-toggle mt-2"
+            <button class="nav-section-toggle"
                     data-bs-toggle="collapse"
                     data-bs-target="#nav-settings"
-                    aria-expanded="true">
+                    aria-expanded="false">
                 <span class="nav-label">Settings</span>
                 <i class="bi bi-chevron-down toggle-chevron"></i>
             </button>
-
             <div class="collapse" id="nav-settings">
-                <a class="nav-link" asp-page="/Admin/Settings/Index">
+                <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("Settings") == true ? "active" : "")"
+                   asp-page="/Admin/Settings/Index">
                     <i class="bi bi-gear"></i> Store Settings
                 </a>
             </div>
 
-            <!-- Store -->
-            <button class="nav-section-toggle mt-2"
+            <!-- View Store -->
+            <button class="nav-section-toggle"
                     data-bs-toggle="collapse"
                     data-bs-target="#nav-store"
-                    aria-expanded="true">
+                    aria-expanded="false">
                 <span class="nav-label">Store</span>
                 <i class="bi bi-chevron-down toggle-chevron"></i>
             </button>
-            <div class="collapse show" id="nav-store">
+            <div class="collapse" id="nav-store">
                 <a class="nav-link" asp-page="/Index" target="_blank">
-                    <i class="bi bi-shop"></i> View Store
+                    <i class="bi bi-shop"></i> View Storefront
                 </a>
             </div>
 
@@ -315,40 +151,48 @@
         </div>
     </aside>
 
-    <!-- MAIN -->
+    <!-- ══ MOBILE HAMBURGER ═══════════════════════════════════════════════ -->
+    <button class="adm-hamburger" id="adminHamburger" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+    </button>
+
+    <!-- ══ OVERLAY ════════════════════════════════════════════════════════ -->
+    <div class="adm-overlay" id="adminOverlay"></div>
+
+    <!-- ══ MAIN ══════════════════════════════════════════════════════════ -->
     <div class="adm-main">
+
         <header class="adm-topbar">
             <h1 class="page-title">@ViewData["Title"]</h1>
             <a asp-page="/Index" target="_blank" class="store-link">
-                <i class="bi bi-box-arrow-up-right me-1"></i>View Store
+                <i class="bi bi-box-arrow-up-right"></i>
+                <span class="ms-1">View Store</span>
             </a>
         </header>
 
         <main class="adm-content">
             @RenderBody()
         </main>
-    </div>
-    <!-- Mobile hamburger button -->
-    <button class="adm-hamburger" id="adminHamburger" aria-label="Toggle menu">
-        <span></span><span></span><span></span>
-    </button>
 
-    <!-- Overlay -->
-    <div class="adm-overlay" id="adminOverlay"></div>
+    </div>
+
+    <!-- ══ SCRIPTS ════════════════════════════════════════════════════════ -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            crossorigin="anonymous" defer></script>
 
     <script>
         (function () {
             const btn     = document.getElementById('adminHamburger');
-            const sidebar = document.querySelector('.adm-sidebar');
+            const sidebar = document.getElementById('adminSidebar');
             const overlay = document.getElementById('adminOverlay');
 
-            function openSidebar() {
+            function open()  {
                 sidebar.classList.add('open');
                 overlay.classList.add('visible');
                 btn.classList.add('open');
                 document.body.style.overflow = 'hidden';
             }
-            function closeSidebar() {
+            function close() {
                 sidebar.classList.remove('open');
                 overlay.classList.remove('visible');
                 btn.classList.remove('open');
@@ -356,19 +200,18 @@
             }
 
             btn.addEventListener('click', () =>
-                sidebar.classList.contains('open') ? closeSidebar() : openSidebar()
+                sidebar.classList.contains('open') ? close() : open()
             );
-            overlay.addEventListener('click', closeSidebar);
+            overlay.addEventListener('click', close);
 
-            // Close on nav link click (good UX on mobile)
+            // Close on nav-link click on mobile
             sidebar.querySelectorAll('.nav-link').forEach(a =>
-                a.addEventListener('click', closeSidebar)
+                a.addEventListener('click', close)
             );
         })();
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-            crossorigin="anonymous" defer></script>
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
+
