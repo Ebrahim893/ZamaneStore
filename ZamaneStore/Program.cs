@@ -43,6 +43,7 @@ builder.Services.AddHttpClient<ZamaneStore.Services.UmamiService>();
 
 // ── Session ──────────────────────────────────────────────────────────────
 builder.Services.AddDistributedMemoryCache();
+builder.Services.AddMemoryCache();
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(20);

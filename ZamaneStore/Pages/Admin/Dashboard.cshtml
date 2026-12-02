@@ -238,7 +238,7 @@
                 <span class="icon">↻</span> Refresh
             </button>
             <a class="btn-analytics"
-               href="https://cloud.umami.is/analytics/eu/share/fBBGmgjURWQB0608?date=0day&page=1"
+               href="https://umamizamanestore.premiumasp.net/share/N1RbtfD0DLRS6tZx"
                target="_blank">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12">
                     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
@@ -448,8 +448,8 @@
 </div>
 
 <script>
-    const API_BASE = "@Model.ApiBaseUrl";
-    const API_KEY  = "@Model.ApiKey";
+       const API_BASE = "@Url.Page("/Admin/UmamiApi")";
+    const API_KEY  = "";
     let currentPeriod = "0day";
 
     const productMap  = @Html.Raw(Json.Serialize(Model.ProductNames));
