@@ -43,6 +43,10 @@
                asp-page="/Admin/Dashboard">
                 <i class="bi bi-speedometer2"></i> Dashboard
             </a>
+            <a class="nav-link @(ViewContext.RouteData.Values["page"]?.ToString()?.Contains("Analytics") == true ? "active" : "")"
+               asp-page="/Admin/Analytics">
+                <i class="bi bi-graph-up-arrow"></i> Analytics
+            </a>
 
             <!-- Catalog -->
             <button class="nav-section-toggle"

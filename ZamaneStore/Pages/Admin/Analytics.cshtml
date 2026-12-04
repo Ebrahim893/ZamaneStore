@@ -1,0 +1,284 @@
+﻿@page
+@model ZamaneStore.Pages.Admin.AnalyticsModel
+@{
+    ViewData["Title"] = "Analytics";
+    Layout = "_AdminLayout";
+}
+<style>
+    .live-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 1.4rem 1.6rem;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+        .live-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #00e5a0, transparent);
+        }
+
+    .live-pulse {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #00e5a0;
+        flex-shrink: 0;
+        animation: pulse 1.8s infinite;
+        box-shadow: 0 0 8px #00e5a0;
+    }
+
+    .live-card .stat-label {
+        margin-bottom: .3rem;
+    }
+
+    .live-card .stat-value {
+        font-size: 2rem;
+    }
+
+    .dash-actions {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+    }
+
+    .btn-refresh {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        padding: .42rem .85rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--muted);
+        font-family: 'DM Mono', monospace;
+        font-size: .72rem;
+        cursor: pointer;
+        transition: background .15s, border-color .15s, color .15s;
+    }
+
+        .btn-refresh:hover {
+            background: #f0f0f0;
+            border-color: #ced4da;
+            color: #444;
+        }
+
+    .btn-analytics {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        padding: .42rem .9rem;
+        background: #1a1a1a;
+        border: 1px solid #1a1a1a;
+        border-radius: 8px;
+        color: #fff;
+        font-size: .72rem;
+        font-family: 'DM Mono', monospace;
+        text-decoration: none;
+        transition: background .15s;
+    }
+
+        .btn-analytics:hover {
+            background: #333;
+            border-color: #333;
+            color: #fff;
+        }
+</style>
+
+<div class="container-fluid px-4">
+    <div class="dash-header d-flex align-items-center justify-content-between">
+        <h1 class="dash-title">
+            <span class="live-dot"></span>
+            Analytics <span>Dashboard</span>
+        </h1>
+
+        <div class="dash-actions">
+            <button class="btn-refresh" onclick="refreshData()">
+                <span class="icon">↻</span> Refresh
+            </button>
+            <a class="btn-analytics" href="https://umamizamanestore.premiumasp.net/share/N1RbtfD0DLRS6tZx" target="_blank">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                    <polyline points="15 3 21 3 21 9" />
+                    <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+                Full Analytics
+            </a>
+        </div>
+    </div>
+    <div class="dash-error" id="errorBanner" style="display:none;">⚠ Failed to load analytics data.</div>
+    <div class="period-bar" id="periodBar">
+        <button class="period-btn active" data-period="0day">Today</button>
+        <button class="period-btn" data-period="24hour">24h</button>
+        <button class="period-btn" data-period="0week">This Week</button>
+        <button class="period-btn" data-period="7day">7 Days</button>
+        <button class="period-btn" data-period="0month">This Month</button>
+        <button class="period-btn" data-period="30day">30 Days</button>
+    </div>
+
+    <div class="row g-3 mb-4" id="statCards">
+        <div class="col-12 col-sm-6 col-md-3">
+            <div class="live-card h-100">
+                <div class="live-pulse"></div>
+                <div>
+                    <div class="stat-label">Live Now</div>
+                    <div class="stat-value" id="statLive">—</div>
+                    <div class="stat-sub">active visitors</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-sm-4 col-md-2"><div class="stat-card h-100"><div class="stat-icon">👁</div><div class="stat-label">Page Views</div><div class="stat-value" id="statViews">—</div><div class="stat-sub" id="statViewsSub"></div></div></div>
+        <div class="col-6 col-sm-4 col-md-2"><div class="stat-card c2 h-100"><div class="stat-icon">🚶</div><div class="stat-label">Visits</div><div class="stat-value" id="statVisits">—</div></div></div>
+        <div class="col-6 col-sm-4 col-md-2"><div class="stat-card c3 h-100"><div class="stat-icon">👤</div><div class="stat-label">Visitors</div><div class="stat-value" id="statVisitors">—</div></div></div>
+        <div class="col-6 col-sm-4 col-md-2"><div class="stat-card c4 h-100"><div class="stat-icon">⏱</div><div class="stat-label">Avg. Duration</div><div class="stat-value" id="statDuration">—</div><div class="stat-sub">per visit</div></div></div>
+    </div>
+
+    <div class="row g-3" id="detailSection">
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">📄 Top Pages</div><div id="listPages"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">🌍 Regions</div><div id="listRegions"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">💻 Operating Systems</div><div id="listOS"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">🌐 Browsers</div><div id="listBrowsers"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">📱 Devices</div><div id="listDevices"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+        <div class="col-12 col-md-6 col-xl-4"><div class="section-card"><div class="section-title">🔗 Referrers</div><div id="listReferrers"><div class="dash-loading"><div class="spinner"></div> loading...</div></div></div></div>
+    </div>
+    <div class="last-updated" id="lastUpdated"></div>
+</div>
+
+<script>
+    const API_BASE = "@Url.Page("/Admin/UmamiApi")";
+    let currentPeriod = "0day";
+
+    const productMap  = @Html.Raw(Json.Serialize(Model.ProductNames));
+    const categoryMap = @Html.Raw(Json.Serialize(Model.CategoryNames));
+
+    function fmt(n) {
+        if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
+        if (n >= 1_000)     return (n / 1_000).toFixed(1) + "K";
+        return n?.toString() ?? "0";
+    }
+
+    function fmtDuration(seconds) {
+        if (!seconds || seconds <= 0) return "0s";
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return m > 0 ? `${m}m ${s}s` : `${s}s`;
+    }
+
+    async function apiFetch(view, noPeriod = false) {
+        const url = noPeriod
+            ? `${API_BASE}?view=${view}`
+            : `${API_BASE}?period=${currentPeriod}&view=${view}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }
+
+    function renderExpandedList(containerId, items, colorClass = "") {
+        const el = document.getElementById(containerId);
+        if (!items || items.length === 0) {
+            el.innerHTML = `<div style="color:var(--muted);font-size:.8rem;padding:1rem 0;text-align:center;">No data</div>`;
+            return;
+        }
+        const max = items[0].views || 1;
+
+        el.innerHTML = items.slice(0, 8).map(item => {
+            let label = item.name || "Unknown";
+            let displayLabel = label;
+
+            if (label.includes("/Products/Detail/")) {
+                const id = label.split('/').pop();
+                const name = productMap[id] || ("Product " + id);
+                const slug = name.replace(/\s+/g, '-').toLowerCase();
+                displayLabel = `<a href="/Products/${id}/${slug}" class="text-decoration-none" style="color:var(--zs-primary);font-weight:600;">${name}</a>`;
+            } else if (label.includes("/Categories/")) {
+                const id = label.split('/').pop();
+                const name = categoryMap[id] || ("Category " + id);
+                const slug = name.replace(/\s+/g, '-').toLowerCase();
+                displayLabel = `<a href="/Categories/${id}/${slug}" class="text-decoration-none" style="color:var(--zs-primary);font-weight:600;">${name}</a>`;
+            }
+
+            return `
+                <div class="bar-item">
+                    <div class="bar-label">
+                        <span>${displayLabel}</span>
+                        <span class="bar-count" style="display:flex;gap:8px;">
+                            <span title="Visitors">👤 ${fmt(item.visitors)}</span>
+                            <span title="Visits">🚶 ${fmt(item.visits)}</span>
+                            <span title="Views">👁 ${fmt(item.views)}</span>
+                        </span>
+                    </div>
+                    <div class="bar-track">
+                        <div class="bar-fill ${colorClass}" style="width:${Math.round((item.views / max) * 100)}%"></div>
+                    </div>
+                </div>`;
+        }).join("");
+    }
+
+    async function loadLive() {
+        try {
+            const data = await apiFetch("live", true);
+            document.getElementById("statLive").textContent = fmt(data.active ?? 0);
+        } catch { document.getElementById("statLive").textContent = "—"; }
+    }
+
+    async function loadSummary() {
+        const data = await apiFetch("summary");
+        document.getElementById("statViews").textContent    = fmt(data.views);
+        document.getElementById("statVisits").textContent   = fmt(data.visits);
+        document.getElementById("statVisitors").textContent = fmt(data.visitors);
+        document.getElementById("statDuration").textContent = fmtDuration(data.visitDuration);
+        document.getElementById("statViewsSub").textContent = data.bounceRate > 0 ? `${data.bounceRate}% bounce` : "";
+    }
+
+    async function loadDetails() {
+        ["listPages","listRegions","listOS","listBrowsers","listDevices","listReferrers"]
+            .forEach(id => document.getElementById(id).innerHTML =
+                `<div class="dash-loading"><div class="spinner"></div> loading...</div>`);
+
+        const [pages, regions, os, browsers, devices, referrers] = await Promise.allSettled([
+            apiFetch("path"), apiFetch("region"), apiFetch("os"),
+            apiFetch("browser"), apiFetch("device"), apiFetch("referrer"),
+        ]);
+
+        if (pages.status     === "fulfilled") renderExpandedList("listPages",     pages.value.items,     "");
+        if (regions.status   === "fulfilled") renderExpandedList("listRegions",   regions.value.items,   "c2");
+        if (os.status        === "fulfilled") renderExpandedList("listOS",        os.value.items,        "c3");
+        if (browsers.status  === "fulfilled") renderExpandedList("listBrowsers",  browsers.value.items,  "c4");
+        if (devices.status   === "fulfilled") renderExpandedList("listDevices",   devices.value.items,   "");
+        if (referrers.status === "fulfilled") renderExpandedList("listReferrers", referrers.value.items, "c2");
+    }
+
+    async function loadAll() {
+        document.getElementById("errorBanner").style.display = "none";
+        try {
+            await Promise.all([loadLive(), loadSummary(), loadDetails()]);
+            document.getElementById("lastUpdated").textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+        } catch (err) {
+            document.getElementById("errorBanner").style.display = "block";
+        }
+    }
+
+    function refreshData() { loadAll(); }
+
+    document.getElementById("periodBar").addEventListener("click", e => {
+        const btn = e.target.closest(".period-btn");
+        if (!btn) return;
+        document.querySelectorAll(".period-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentPeriod = btn.dataset.period;
+        loadAll();
+    });
+
+    loadAll();
+    setInterval(loadAll, 60_000);
+    setInterval(loadLive, 30_000);
+</script>

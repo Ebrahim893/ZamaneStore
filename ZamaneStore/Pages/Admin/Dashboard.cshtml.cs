@@ -29,8 +29,7 @@ public class DashboardModel : PageModel
         _config = config;
     }
 
-    public string ApiBaseUrl { get; private set; } = string.Empty;
-    public string ApiKey { get; private set; } = string.Empty;
+
 
     public Dictionary<int, string> ProductNames { get; set; } = new();
     public Dictionary<int, string> CategoryNames { get; set; } = new();
@@ -60,8 +59,7 @@ public class DashboardModel : PageModel
 
     public async Task OnGetAsync()
     {
-        ApiBaseUrl = _config["Analytics:ApiBaseUrl"] ?? string.Empty;
-        ApiKey = _config["Analytics:ApiKey"] ?? string.Empty;
+        
 
         ProductNames = await _db.Products.ToDictionaryAsync(p => p.Id, p => p.Name);
         CategoryNames = await _db.Categories.ToDictionaryAsync(c => c.Id, c => c.Name);
